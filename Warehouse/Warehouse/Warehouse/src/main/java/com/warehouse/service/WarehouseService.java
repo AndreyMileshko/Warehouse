@@ -1,0 +1,474 @@
+package com.warehouse.service;
+
+import com.warehouse.model.Profile;
+import com.warehouse.model.StorageCell;
+import com.warehouse.repository.RepositoryFactory;
+import com.warehouse.repository.ProfileRepository;
+import com.warehouse.repository.StorageCellRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Основной сервис для управления складскими операциями.
+
+ * ОТВЕТСТВЕННОСТИ:
+ * - Инкапсуляция всей бизнес-логики приложения
+ * - Валидация входных данных
+ * - Обработка транзакций и обеспечение целостности данных
+ * - Обработка бизнес-исключений
+ * - Координация работы между репозиториями
+
+ * ОСОБЕННОСТИ ДЛЯ МНОГОПОЛЬЗОВАТЕЛЬСКОЙ РАБОТЫ:
+ * - Все методы должны быть потокобезопасными
+ * - Бизнес-логика должна учитывать возможность конфликтующих операций
+ * - Используются атомарные операции репозиториев для критических секций
+ */
+public class WarehouseService {
+    private static final Logger logger = LoggerFactory.getLogger(WarehouseService.class);
+
+    private final StorageCellRepository storageCellRepository;
+    private final ProfileRepository profileRepository;
+
+    /**
+     * Конструктор с внедрением зависимостей через фабрику
+     * В БУДУЩЕМ: можно заменить на Dependency Injection (Spring, Guice)
+     */
+    public WarehouseService() {
+        this.storageCellRepository = RepositoryFactory.getStorageCellRepository();
+        this.profileRepository = RepositoryFactory.getProfileRepository();
+        logger.info("WarehouseService initialized");
+    }
+
+    /**
+     * Конструктор для тестирования - позволяет передавать mock-репозитории
+     */
+    public WarehouseService(StorageCellRepository storageCellRepository, ProfileRepository profileRepository) {
+        this.storageCellRepository = storageCellRepository;
+        this.profileRepository = profileRepository;
+        logger.info("WarehouseService initialized with custom repositories (for testing)");
+    }
+
+    // ==================== ОПЕРАЦИИ С ЯЧЕЙКАМИ ====================
+
+    /**
+     * Создание новой складской ячейки
+     * БИЗНЕС-ПРАВИЛА:
+     * - Название ячейки должно быть уникальным
+     * - Название не может быть пустым или null
+     *
+     * @param name - название ячейки (например, "А-15")
+     * @param description - описание ячейки
+     * @return созданная ячейка
+     * @throws WarehouseException если ячейка с таким названием уже существует
+     */
+    public StorageCell createStorageCell(String name, String description) {
+        logger.info("Creating storage cell: '{}'", name);
+
+        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
+        if (name == null || name.trim().isEmpty()) {
+            throw new WarehouseException("Название ячейки не может быть пустым");
+        }
+
+        String trimmedName = name.trim();
+
+        // ПРОВЕРКА УНИКАЛЬНОСТИ НАЗВАНИЯ
+        if (storageCellRepository.existsByName(trimmedName)) {
+            throw new WarehouseException("Ячейка с названием '" + trimmedName + "' уже существует");
+        }
+
+        // СОЗДАНИЕ И СОХРАНЕНИЕ ЯЧЕЙКИ
+        StorageCell cell = new StorageCell(trimmedName, description);
+        StorageCell savedCell = storageCellRepository.save(cell);
+
+        logger.info("Storage cell created successfully: '{}' (id: {})", savedCell.getName(), savedCell.getId());
+        return savedCell;
+    }
+
+    /**
+     * Получение списка всех складских ячеек
+     *
+     * @return список всех ячеек, отсортированный по названию
+     */
+    public List<StorageCell> getAllStorageCells() {
+        logger.debug("Retrieving all storage cells");
+        List<StorageCell> cells = storageCellRepository.findAll();
+        logger.debug("Retrieved {} storage cells", cells.size());
+        return cells;
+    }
+
+    /**
+     * Поиск ячейки по названию
+     *
+     * @param name - название ячейки
+     * @return Optional с найденной ячейкой или empty
+     */
+    public Optional<StorageCell> findStorageCellByName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return Optional.empty();
+        }
+
+        logger.debug("Searching for storage cell by name: '{}'", name);
+        return storageCellRepository.findByName(name.trim());
+    }
+
+    /**
+     * Удаление ячейки по ID
+     * БИЗНЕС-ПРАВИЛА:
+     * - Ячейка должна существовать
+     * - В ячейке не должно быть профилей (каскадное удаление в БД, но предупреждаем пользователя)
+     *
+     * @param cellId - ID ячейки для удаления
+     * @return true если удаление успешно
+     * @throws WarehouseException если ячейка не существует или содержит профили
+     */
+    public boolean deleteStorageCell(Long cellId) {
+        logger.info("Deleting storage cell with id: {}", cellId);
+
+        // ПРОВЕРКА СУЩЕСТВОВАНИЯ ЯЧЕЙКИ
+        StorageCell cell = storageCellRepository.findById(cellId)
+                .orElseThrow(() -> new WarehouseException("Ячейка с ID " + cellId + " не найдена"));
+
+        // ПРОВЕРКА НАЛИЧИЯ ПРОФИЛЕЙ В ЯЧЕЙКЕ
+        List<Profile> profilesInCell = profileRepository.findByCellId(cellId);
+        if (!profilesInCell.isEmpty()) {
+            throw new WarehouseException(
+                    "Невозможно удалить ячейку '" + cell.getName() + "'. " +
+                            "В ячейке находится " + profilesInCell.size() + " профилей. " +
+                            "Переместите или удалите профили перед удалением ячейки."
+            );
+        }
+
+        // УДАЛЕНИЕ ЯЧЕЙКИ
+        try {
+            storageCellRepository.deleteById(cellId);
+            logger.info("Storage cell '{}' (id: {}) deleted successfully", cell.getName(), cellId);
+            return true;
+
+        } catch (Exception e) {
+            logger.error("Error deleting storage cell with id: {}", cellId, e);
+            throw new WarehouseException("Ошибка при удалении ячейки: " + e.getMessage(), e);
+        }
+    }
+
+    // ==================== ОПЕРАЦИИ С ПРОФИЛЯМИ ====================
+
+    /**
+     * Добавление (оприходование) профилей в складскую ячейку
+     * БИЗНЕС-ПРАВИЛА:
+     * - Ячейка должна существовать
+     * - Количество должно быть положительным
+     * - Длина должна быть положительной
+     * - Если такой же профиль уже есть в ячейке - объединяем партии
+     *
+     * @param article - артикул профиля
+     * @param length - длина ламели (мм)
+     * @param quantity - количество ламелей
+     * @param color - цвет профиля
+     * @param cellId - ID ячейки для размещения
+     * @return созданный или обновленный профиль
+     * @throws WarehouseException если ячейка не существует или данные невалидны
+     */
+    public Profile addProfile(String article, int length, int quantity, String color, Long cellId) {
+        logger.info("Adding profile: {} ({}mm, {}pcs, {}) to cell id: {}",
+                article, length, quantity, color, cellId);
+
+        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
+        validateProfileData(article, length, quantity, color, cellId);
+
+        // ПРОВЕРКА СУЩЕСТВОВАНИЯ ЯЧЕЙКИ
+        StorageCell cell = storageCellRepository.findById(cellId)
+                .orElseThrow(() -> new WarehouseException("Ячейка с ID " + cellId + " не найдена"));
+
+        // ПОИСК СУЩЕСТВУЮЩЕЙ ПАРТИИ ТАКОГО ЖЕ ПРОФИЛЯ В ЭТОЙ ЖЕ ЯЧЕЙКЕ
+        Optional<Profile> existingProfile = findExistingProfileInCell(article, length, color, cellId);
+
+        Profile resultProfile;
+        if (existingProfile.isPresent()) {
+            // ОБЪЕДИНЕНИЕ С СУЩЕСТВУЮЩЕЙ ПАРТИЕЙ
+            Profile profile = existingProfile.get();
+            logger.debug("Merging with existing profile id: {}, current quantity: {}",
+                    profile.getId(), profile.getQuantity());
+// АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА
+            boolean updated = profileRepository.increaseQuantity(profile.getId(), quantity);
+            if (!updated) {
+                throw new WarehouseException("Не удалось объединить партии профилей");
+            }
+
+            // ОБНОВЛЯЕМ ДАННЫЕ ПРОФИЛЯ ДЛЯ ВОЗВРАТА
+            profile.setQuantity(profile.getQuantity() + quantity);
+            profile.calculateVolume(); // ПЕРЕСЧИТЫВАЕМ ОБЪЕМ
+            resultProfile = profile;
+
+            logger.info("Merged profile: {} in cell '{}'. New quantity: {}",
+                    article, cell.getName(), resultProfile.getQuantity());
+        } else {
+            // СОЗДАНИЕ НОВОЙ ПАРТИИ
+            Profile newProfile = new Profile(article, length, quantity, color, cellId);
+            resultProfile = profileRepository.save(newProfile);
+
+            logger.info("Created new profile: {} in cell '{}'. Quantity: {}",
+                    article, cell.getName(), quantity);
+        }
+
+        return resultProfile;
+    }
+
+    /**
+     * Выдача (списание) профилей со склада
+     * БИЗНЕС-ПРАВИЛА:
+     * - Профиль должен существовать
+     * - Достаточное количество для списания
+     * - Количество для списания должно быть положительным
+     *
+     * @param profileId - ID профиля для списания
+     * @param quantityToRemove - количество для списания
+     * @return обновленный профиль
+     * @throws WarehouseException если профиль не найден или недостаточно количества
+     */
+    public Profile removeProfile(Long profileId, int quantityToRemove) {
+        logger.info("Removing {} pieces from profile id: {}", quantityToRemove, profileId);
+
+        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
+        if (quantityToRemove <= 0) {
+            throw new WarehouseException("Количество для списания должно быть положительным");
+        }
+
+        // ПОЛУЧЕНИЕ ПРОФИЛЯ
+        Profile profile = profileRepository.findById(profileId)
+                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+
+        // ПРОВЕРКА ДОСТАТОЧНОСТИ КОЛИЧЕСТВА
+        if (profile.getQuantity() < quantityToRemove) {
+            throw new WarehouseException(
+                    "Недостаточно профилей для списания. " +
+                            "Запрошено: " + quantityToRemove + ", доступно: " + profile.getQuantity()
+            );
+        }
+
+        // АТОМАРНОЕ УМЕНЬШЕНИЕ КОЛИЧЕСТВА
+        boolean updated = profileRepository.decreaseQuantity(profileId, quantityToRemove);
+        if (!updated) {
+            throw new WarehouseException("Не удалось выполнить списание профилей");
+        }
+
+        // ОБНОВЛЯЕМ ДАННЫЕ ПРОФИЛЯ ДЛЯ ВОЗВРАТА
+        profile.setQuantity(profile.getQuantity() - quantityToRemove);
+        profile.calculateVolume(); // ПЕРЕСЧИТЫВАЕМ ОБЪЕМ
+
+        logger.info("Successfully removed {} pieces from profile: {}. Remaining: {}",
+                quantityToRemove, profile.getArticle(), profile.getQuantity());
+
+        return profile;
+    }
+
+    /**
+     * Перемещение профиля из одной ячейки в другую
+     * БИЗНЕС-ПРАВИЛА:
+     * - Профиль должен существовать
+     * - Новая ячейка должна существовать
+     * - Нельзя переместить в ту же ячейку
+     *
+     * @param profileId - ID перемещаемого профиля
+     * @param newCellId - ID новой ячейки
+     * @return перемещенный профиль
+     * @throws WarehouseException если профиль или ячейка не найдены
+     */
+    public Profile moveProfile(Long profileId, Long newCellId) {
+        logger.info("Moving profile id: {} to cell id: {}", profileId, newCellId);
+
+        // ПОЛУЧЕНИЕ ПРОФИЛЯ
+        Profile profile = profileRepository.findById(profileId)
+                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+        // ПРОВЕРКА ЧТО НЕ ПЕРЕМЕЩАЕМ В ТУ ЖЕ ЯЧЕЙКУ
+        if (profile.getCellId().equals(newCellId)) {
+            throw new WarehouseException("Профиль уже находится в указанной ячейке");
+        }
+
+        // ПРОВЕРКА СУЩЕСТВОВАНИЯ НОВОЙ ЯЧЕЙКИ
+        StorageCell newCell = storageCellRepository.findById(newCellId)
+                .orElseThrow(() -> new WarehouseException("Ячейка с ID " + newCellId + " не найдена"));
+
+        // ПОИСК СУЩЕСТВУЮЩЕЙ ПАРТИИ ТАКОГО ЖЕ ПРОФИЛЯ В НОВОЙ ЯЧЕЙКЕ
+        Optional<Profile> existingProfileInNewCell = findExistingProfileInCell(
+                profile.getArticle(), profile.getLength(), profile.getColor(), newCellId);
+
+        if (existingProfileInNewCell.isPresent()) {
+            // ОБЪЕДИНЕНИЕ С СУЩЕСТВУЮЩЕЙ ПАРТИЕЙ В НОВОЙ ЯЧЕЙКЕ
+            Profile targetProfile = existingProfileInNewCell.get();
+
+            // АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА В ЦЕЛЕВОЙ ПАРТИИ
+            boolean quantityUpdated = profileRepository.increaseQuantity(targetProfile.getId(), profile.getQuantity());
+            if (!quantityUpdated) {
+                throw new WarehouseException("Не удалось объединить партии при перемещении");
+            }
+
+            // УДАЛЕНИЕ ИСХОДНОЙ ПАРТИИ
+            boolean deleted = profileRepository.deleteById(profileId);
+            if (!deleted) {
+                throw new WarehouseException("Не удалось удалить исходную партию после объединения");
+            }
+
+            // ОБНОВЛЯЕМ ДАННЫЕ ЦЕЛЕВОГО ПРОФИЛЯ ДЛЯ ВОЗВРАТА
+            targetProfile.setQuantity(targetProfile.getQuantity() + profile.getQuantity());
+            targetProfile.calculateVolume(); // ПЕРЕСЧИТЫВАЕМ ОБЪЕМ
+
+            logger.info("Merged and moved profile: {} from cell {} to cell '{}'. New quantity: {}",
+                    profile.getArticle(), profile.getCellId(), newCell.getName(), targetProfile.getQuantity());
+
+            return targetProfile;
+        } else {
+            // ПРОСТОЕ ПЕРЕМЕЩЕНИЕ ПАРТИИ
+            boolean moved = profileRepository.moveToCell(profileId, newCellId);
+            if (!moved) {
+                throw new WarehouseException("Не удалось переместить профиль");
+            }
+
+            // ОБНОВЛЯЕМ ID ЯЧЕЙКИ В ОБЪЕКТЕ ПРОФИЛЯ
+            profile.setCellId(newCellId);
+
+            logger.info("Moved profile: {} to cell '{}'", profile.getArticle(), newCell.getName());
+
+            return profile;
+        }
+    }
+
+    /**
+     * Полное удаление профиля (партии) со склада
+     * БИЗНЕС-ПРАВИЛА:
+     * - Профиль должен существовать
+     *
+     * @param profileId - ID профиля для удаления
+     * @return true если удаление успешно
+     * @throws WarehouseException если профиль не найден
+     */
+    public boolean deleteProfile(Long profileId) {
+        logger.info("Deleting profile with id: {}", profileId);
+
+        // ПРОВЕРКА СУЩЕСТВОВАНИЯ ПРОФИЛЯ
+        Profile profile = profileRepository.findById(profileId)
+                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+
+        // УДАЛЕНИЕ ПРОФИЛЯ
+        boolean deleted = profileRepository.deleteById(profileId);
+        if (deleted) {
+            logger.info("Profile '{}' (id: {}) deleted successfully", profile.getArticle(), profileId);
+        } else {
+            logger.warn("Failed to delete profile with id: {}", profileId);
+        }
+
+        return deleted;
+    }
+
+    // ==================== ПОИСК И ОТЧЕТЫ ====================
+
+    /**
+     * Получение полной инвентаризации склада
+     *
+     * @return список всех профилей на складе
+     */
+    public List<Profile> getFullInventory() {
+        logger.debug("Retrieving full inventory");
+        List<Profile> profiles = profileRepository.findAll();
+        logger.debug("Retrieved {} profiles from inventory", profiles.size());
+        return profiles;
+    }
+    /**
+     * Поиск профилей по артикулу (частичное совпадение)
+     *
+     * @param articlePart - часть артикула для поиска
+     * @return список найденных профилей
+     */
+    public List<Profile> searchProfilesByArticle(String articlePart) {
+        if (articlePart == null || articlePart.trim().isEmpty()) {
+            return List.of(); // возвращаем пустой список
+        }
+
+        logger.debug("Searching profiles by article part: '{}'", articlePart);
+        return profileRepository.findByArticleContaining(articlePart.trim());
+    }
+
+    /**
+     * Поиск профилей по ячейке
+     *
+     * @param cellId - ID ячейки
+     * @return список профилей в указанной ячейке
+     * @throws WarehouseException если ячейка не найдена
+     */
+    public List<Profile> getProfilesInCell(Long cellId) {
+        // ПРОВЕРКА СУЩЕСТВОВАНИЯ ЯЧЕЙКИ
+        storageCellRepository.findById(cellId)
+                .orElseThrow(() -> new WarehouseException("Ячейка с ID " + cellId + " не найдена"));
+
+        logger.debug("Retrieving profiles in cell id: {}", cellId);
+        return profileRepository.findByCellId(cellId);
+    }
+
+    /**
+     * Получение статистики по складу
+     *
+     * @return объект со статистикой
+     */
+    public WarehouseStatistics getWarehouseStatistics() {
+        logger.debug("Calculating warehouse statistics");
+
+        List<StorageCell> allCells = storageCellRepository.findAll();
+        List<Profile> allProfiles = profileRepository.findAll();
+
+        // ВЫЧИСЛЕНИЕ СТАТИСТИКИ
+        int totalCells = allCells.size();
+        int totalProfiles = allProfiles.size();
+        int totalItems = allProfiles.stream().mapToInt(Profile::getQuantity).sum();
+        double totalVolume = allProfiles.stream().mapToDouble(Profile::getVolume).sum();
+
+        // ПОДСЧЕТ ЗАНЯТЫХ И СВОБОДНЫХ ЯЧЕЕК
+        long occupiedCells = allCells.stream()
+                .filter(cell -> !profileRepository.findByCellId(cell.getId()).isEmpty())
+                .count();
+        long emptyCells = totalCells - occupiedCells;
+
+        WarehouseStatistics stats = new WarehouseStatistics(
+                totalCells, occupiedCells, emptyCells, totalProfiles, totalItems, totalVolume
+        );
+
+        logger.info("Warehouse statistics calculated: {}", stats);
+        return stats;
+    }
+
+    // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
+
+    /**
+     * Валидация данных профиля
+     */
+    private void validateProfileData(String article, int length, int quantity, String color, Long cellId) {
+        if (article == null || article.trim().isEmpty()) {
+            throw new WarehouseException("Артикул профиля не может быть пустым");
+        }
+        if (length <= 0) {
+            throw new WarehouseException("Длина профиля должна быть положительной");
+        }
+        if (quantity <= 0) {
+            throw new WarehouseException("Количество профилей должно быть положительным");
+        }
+        if (color == null || color.trim().isEmpty()) {
+            throw new WarehouseException("Цвет профиля не может быть пустым");
+        }
+        if (cellId == null || cellId <= 0) {
+            throw new WarehouseException("ID ячейки должен быть указан");
+        }
+    }
+
+    /**
+     * Поиск существующей партии такого же профиля в указанной ячейке
+     */
+    private Optional<Profile> findExistingProfileInCell(String article, int length, String color, Long cellId) {
+        List<Profile> profilesInCell = profileRepository.findByCellId(cellId);
+        return profilesInCell.stream()
+                .filter(p -> p.getArticle().equals(article) &&
+                        p.getLength() == length &&
+                        p.getColor().equals(color))
+                .findFirst();
+    }
+}

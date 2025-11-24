@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/17.0.2-ea"
+      xmlns:fx="http://javafx.com/fxml/1"
+
+      spacing="15"
+      prefWidth="400"
+      prefHeight="350"
+      style="-fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-width: 1px;">
+
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <!-- ЗАГОЛОВОК -->
+    <Label text="Выдача профиля со склада"
+           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+
+    <!-- ИНФОРМАЦИЯ О ПРОФИЛЕ -->
+    <VBox spacing="10" style="-fx-background-color: #f8f9fa; -fx-border-color: #e9ecef; -fx-border-width: 1px; -fx-padding: 10;">
+        <Label text="Выбранный профиль:" style="-fx-font-weight: bold;"/>
+        <Label fx:id="profileInfoLabel" text="Загрузка..." style="-fx-font-size: 14px;"/>
+        <Label fx:id="availableQuantityLabel" text="Загрузка..." style="-fx-text-fill: #27ae60; -fx-font-weight: bold;"/>
+    </VBox>
+
+    <!-- ФОРМА ВВОДА -->
+    <VBox spacing="10">
+        <VBox spacing="5">
+            <Label text="Количество для выдачи:" style="-fx-font-weight: bold;"/>
+            <TextField fx:id="quantityField" promptText="Введите количество..."/>
+        </VBox>
+    </VBox>
+
+    <!-- СТАТУС -->
+    <Label fx:id="statusLabel" text="Введите количество для выдачи"
+           style="-fx-text-fill: #7f8c8d; -fx-font-style: italic;"/>
+
+    <!-- КНОПКИ -->
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Button text="Отмена" onAction="#handleCancel"
+                style="-fx-background-color: #95a5a6; -fx-text-fill: white;"/>
+        <Button text="Выдать все" onAction="#handleRemoveAll"
+                style="-fx-background-color: #f39c12; -fx-text-fill: white;"/>
+        <Button text="Выдать" onAction="#handleRemove"
+                style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;"/>
+    </HBox>
+
+</VBox>

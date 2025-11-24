@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/17.0.2-ea"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.warehouse.view.MainViewController"
+      stylesheets="@styles.css"
+      spacing="10"
+      style="-fx-background-color: #f5f5f5;"
+      prefWidth="1200" prefHeight="800">
+
+    <padding>
+        <Insets top="10" right="10" bottom="10" left="10"/>
+    </padding>
+
+    <!-- ЗАГОЛОВОК ПРИЛОЖЕНИЯ -->
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="📦 Склад алюминиевых профилей"
+               style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+        <Label fx:id="statusLabel" text="Готов к работе"
+               style="-fx-font-size: 14px; -fx-text-fill: #27ae60; -fx-font-weight: bold;"/>
+    </HBox>
+
+    <!-- СТАТИСТИКА И ПОИСК -->
+    <HBox spacing="20" alignment="CENTER_LEFT">
+        <VBox spacing="5">
+            <Label text="Статистика склада:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
+            <Label fx:id="statsLabel" text="Загрузка..." style="-fx-text-fill: #7f8c8d;"/>
+        </VBox>
+
+        <VBox spacing="5">
+            <Label text="Поиск профилей:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
+            <HBox spacing="10">
+                <TextField fx:id="searchField" promptText="Введите артикул или часть артикула..."
+                           prefWidth="300"/>
+                <Button text="Найти" onAction="#handleSearch"
+                        style="-fx-background-color: #3498db; -fx-text-fill: white;"/>
+                <Button text="Сбросить" onAction="#handleResetSearch"
+                        style="-fx-background-color: #95a5a6; -fx-text-fill: white;"/>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <!-- ОСНОВНОЕ МЕНЮ С ОПЕРАЦИЯМИ -->
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="➕ Создать ячейку" onAction="#handleCreateCell"
+                style="-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        <Button text="📥 Добавить профиль" onAction="#handleAddProfile"
+                style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        <Button text="📤 Выдать профиль" onAction="#handleRemoveProfile"
+                style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        <Button text="🔄 Переместить профиль" onAction="#handleMoveProfile"
+                style="-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        <Button text="📊 Обновить данные" onAction="#handleRefresh"
+                style="-fx-background-color: #9b59b6; -fx-text-fill: white; -fx-font-weight: bold;"/>
+    </HBox>
+
+    <!-- ТАБЛИЦА ПРОФИЛЕЙ -->
+    <VBox spacing="5" VBox.vgrow="ALWAYS">
+        <Label text="Инвентаризация склада:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
+
+        <TableView fx:id="profilesTable" VBox.vgrow="ALWAYS"
+                   style="-fx-border-color: #bdc3c7; -fx-border-width: 1px;">
+
+            <columns>
+                <TableColumn fx:id="idColumn" text="ID" prefWidth="50"/>
+                <TableColumn fx:id="articleColumn" text="Артикул" prefWidth="400"/>
+                <TableColumn fx:id="lengthColumn" text="Длина,мм"/>
+                <TableColumn fx:id="quantityColumn" text="Кол-во,шт"/>
+                <TableColumn fx:id="volumeColumn" text="Объем" prefWidth="100"/>
+                <TableColumn fx:id="colorColumn" text="Цвет" prefWidth="130"/>
+                <TableColumn fx:id="cellColumn" text="Ячейка"/>
+                <TableColumn fx:id="actionsColumn" text="Действия" prefWidth="250"/>
+            </columns>
+
+            <!-- КОНТЕКСТНОЕ МЕНЮ ДЛЯ ТАБЛИЦЫ -->
+            <contextMenu>
+                <ContextMenu>
+                    <items>
+                        <MenuItem text="Просмотреть детали" onAction="#handleViewDetails"/>
+                        <MenuItem text="Выдать профиль" onAction="#handleRemoveProfile"/>
+                        <MenuItem text="Переместить профиль" onAction="#handleMoveProfile"/>
+                        <SeparatorMenuItem/>
+                        <MenuItem text="Удалить профиль" onAction="#handleDeleteProfile"
+                                  style="-fx-text-fill: #e74c3c;"/>
+                    </items>
+                </ContextMenu>
+            </contextMenu>
+        </TableView>
+
+        <!-- ПАНЕЛЬ СТАТУСА -->
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="tableStatusLabel" text="Загрузка данных..."
+                   style="-fx-text-fill: #7f8c8d; -fx-font-size: 12px;"/>
+        </HBox>
+    </VBox>
+</VBox>
