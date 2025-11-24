@@ -265,8 +265,6 @@ public class JdbcProfileRepository implements ProfileRepository {
         return profile;
     }
 
-
-
     /**
      * Обновление существующего профиля
      */
@@ -324,6 +322,26 @@ public class JdbcProfileRepository implements ProfileRepository {
         } catch (SQLException e) {
             logger.error("Error deleting profile with id: {} from network database", id, e);
             throw new RuntimeException("Database error while deleting profile", e);
+        }
+    }
+
+    @Override
+    public boolean deleteById(Long id, Connection connection) throws SQLException {
+        String sql = "DELETE FROM profiles WHERE id = ?";
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setLong(1, id);
+
+            int affectedRows = stmt.executeUpdate();
+            boolean deleted = affectedRows > 0;
+
+            if (deleted) {
+                logger.debug("Deleted profile with id: {} in transaction", id);
+            } else {
+                logger.debug("Profile with id: {} not found for deletion in transaction", id);
+            }
+
+            return deleted;
         }
     }
 
@@ -394,6 +412,28 @@ public class JdbcProfileRepository implements ProfileRepository {
         }
     }
 
+    @Override
+    public boolean increaseQuantity(Long id, int amount, Connection connection) throws SQLException {
+        // АТОМАРНАЯ операция в рамках транзакции
+        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = (quantity + ?) * length WHERE id = ?";
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setInt(1, amount);
+            stmt.setInt(2, amount);
+            stmt.setLong(3, id);
+
+            int affectedRows = stmt.executeUpdate();
+            boolean updated = affectedRows > 0;
+
+            if (updated) {
+                logger.debug("Increased quantity by {} for profile id: {} in transaction", amount, id);
+            } else {
+                logger.warn("Failed to increase quantitty by {} for profile id: {} in transaction - profile not found",
+                        amount, id);
+            }
+            return updated;
+        }
+    }
 
     @Override
     public boolean decreaseQuantity(Long id, int amount) {
@@ -425,7 +465,6 @@ public class JdbcProfileRepository implements ProfileRepository {
             throw new RuntimeException("Database error while decreasing quantity", e);
         }
     }
-
 
     @Override
     public boolean moveToCell(Long id, Long newCellId) {
@@ -461,6 +500,27 @@ public class JdbcProfileRepository implements ProfileRepository {
     }
 
     @Override
+    public boolean moveToCell(Long id, Long newCellId, Connection connection) throws SQLException {
+        String sql = "UPDATE profiles SET cell_id = ? WHERE id = ?";
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setLong(1, newCellId);
+            stmt.setLong(2, id);
+
+            int affectedRows = stmt.executeUpdate();
+            boolean moved = affectedRows > 0;
+
+            if (moved) {
+                logger.debug("Moved profile id: {} to cell id: {} in transaction", id, newCellId);
+            } else {
+                logger.debug("Profile with id: {} not found for move operation in transaction", id);
+            }
+
+            return moved;
+        }
+    }
+
+    @Override
     public List<Profile> findByLengthBetween(int minLength, int maxLength) {
         String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE length BETWEEN ? AND ? ORDER BY length, article";
         List<Profile> profiles = new ArrayList<>();
@@ -487,8 +547,8 @@ public class JdbcProfileRepository implements ProfileRepository {
 
         return profiles;
     }
-    // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
+    // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
     private void addProfileToDatabase(Profile profile, PreparedStatement stmt) throws SQLException {
         stmt.setString(1, profile.getArticle());
         stmt.setInt(2, profile.getLength());

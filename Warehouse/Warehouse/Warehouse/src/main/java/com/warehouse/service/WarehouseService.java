@@ -8,19 +8,21 @@ import com.warehouse.repository.StorageCellRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * Основной сервис для управления складскими операциями.
-
+ *
  * ОТВЕТСТВЕННОСТИ:
  * - Инкапсуляция всей бизнес-логики приложения
  * - Валидация входных данных
  * - Обработка транзакций и обеспечение целостности данных
  * - Обработка бизнес-исключений
  * - Координация работы между репозиториями
-
+ *
  * ОСОБЕННОСТИ ДЛЯ МНОГОПОЛЬЗОВАТЕЛЬСКОЙ РАБОТЫ:
  * - Все методы должны быть потокобезопасными
  * - Бизнес-логика должна учитывать возможность конфликтующих операций
@@ -191,7 +193,8 @@ public class WarehouseService {
             Profile profile = existingProfile.get();
             logger.debug("Merging with existing profile id: {}, current quantity: {}",
                     profile.getId(), profile.getQuantity());
-// АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА
+
+            // АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА
             boolean updated = profileRepository.increaseQuantity(profile.getId(), quantity);
             if (!updated) {
                 throw new WarehouseException("Не удалось объединить партии профилей");
@@ -270,6 +273,7 @@ public class WarehouseService {
      * - Профиль должен существовать
      * - Новая ячейка должна существовать
      * - Нельзя переместить в ту же ячейку
+     * - Используется транзакция для обеспечения атомарности
      *
      * @param profileId - ID перемещаемого профиля
      * @param newCellId - ID новой ячейки
@@ -279,15 +283,14 @@ public class WarehouseService {
     public Profile moveProfile(Long profileId, Long newCellId) {
         logger.info("Moving profile id: {} to cell id: {}", profileId, newCellId);
 
-        // ПОЛУЧЕНИЕ ПРОФИЛЯ
+        // ВАЛИДАЦИЯ И ПРОВЕРКИ
         Profile profile = profileRepository.findById(profileId)
                 .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
-        // ПРОВЕРКА ЧТО НЕ ПЕРЕМЕЩАЕМ В ТУ ЖЕ ЯЧЕЙКУ
+
         if (profile.getCellId().equals(newCellId)) {
             throw new WarehouseException("Профиль уже находится в указанной ячейке");
         }
 
-        // ПРОВЕРКА СУЩЕСТВОВАНИЯ НОВОЙ ЯЧЕЙКИ
         StorageCell newCell = storageCellRepository.findById(newCellId)
                 .orElseThrow(() -> new WarehouseException("Ячейка с ID " + newCellId + " не найдена"));
 
@@ -295,43 +298,67 @@ public class WarehouseService {
         Optional<Profile> existingProfileInNewCell = findExistingProfileInCell(
                 profile.getArticle(), profile.getLength(), profile.getColor(), newCellId);
 
-        if (existingProfileInNewCell.isPresent()) {
-            // ОБЪЕДИНЕНИЕ С СУЩЕСТВУЮЩЕЙ ПАРТИЕЙ В НОВОЙ ЯЧЕЙКЕ
-            Profile targetProfile = existingProfileInNewCell.get();
+        // ИСПОЛЬЗУЕМ ТРАНЗАКЦИЮ ДЛЯ ОБЕСПЕЧЕНИЯ АТОМАРНОСТИ
+        try (Connection conn = com.warehouse.util.DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false); // НАЧАЛО ТРАНЗАКЦИИ
 
-            // АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА В ЦЕЛЕВОЙ ПАРТИИ
-            boolean quantityUpdated = profileRepository.increaseQuantity(targetProfile.getId(), profile.getQuantity());
-            if (!quantityUpdated) {
-                throw new WarehouseException("Не удалось объединить партии при перемещении");
+            try {
+                Profile resultProfile;
+
+                if (existingProfileInNewCell.isPresent()) {
+                    // ОБЪЕДИНЕНИЕ С СУЩЕСТВУЮЩЕЙ ПАРТИЕЙ В НОВОЙ ЯЧЕЙКЕ
+                    Profile targetProfile = existingProfileInNewCell.get();
+
+                    // АТОМАРНОЕ УВЕЛИЧЕНИЕ КОЛИЧЕСТВА В ЦЕЛЕВОЙ ПАРТИИ (в транзакции)
+                    boolean quantityUpdated = profileRepository.increaseQuantity(
+                            targetProfile.getId(), profile.getQuantity(), conn);
+                    if (!quantityUpdated) {
+                        throw new WarehouseException("Не удалось объединить партии при перемещении");
+                    }
+
+                    // УДАЛЕНИЕ ИСХОДНОЙ ПАРТИИ (в транзакции)
+                    boolean deleted = profileRepository.deleteById(profileId, conn);
+                    if (!deleted) {
+                        throw new WarehouseException("Не удалось удалить исходную партию после объединения");
+                    }
+
+                    // ОБНОВЛЯЕМ ДАННЫЕ ЦЕЛЕВОГО ПРОФИЛЯ ДЛЯ ВОЗВРАТА
+                    targetProfile.setQuantity(targetProfile.getQuantity() + profile.getQuantity());
+                    targetProfile.calculateVolume();
+                    resultProfile = targetProfile;
+
+                    logger.info("Merged and moved profile: {} from cell {} to cell '{}'. New quantity: {}",
+                            profile.getArticle(), profile.getCellId(), newCell.getName(), targetProfile.getQuantity());
+
+                } else {
+                    // ПРОСТОЕ ПЕРЕМЕЩЕНИЕ ПАРТИИ (в транзакции)
+                    boolean moved = profileRepository.moveToCell(profileId, newCellId, conn);
+                    if (!moved) {
+                        throw new WarehouseException("Не удалось переместить профиль");
+                    }
+
+                    // ОБНОВЛЯЕМ ID ЯЧЕЙКИ В ОБЪЕКТЕ ПРОФИЛЯ
+                    profile.setCellId(newCellId);
+                    resultProfile = profile;
+
+                    logger.info("Moved profile: {} to cell '{}'", profile.getArticle(), newCell.getName());
+                }
+
+                conn.commit(); // ПОДТВЕРЖДАЕМ ТРАНЗАКЦИЮ
+                return resultProfile;
+
+            } catch (Exception e) {
+                conn.rollback(); // ОТКАТ ПРИ ОШИБКЕ
+                logger.error("Transaction failed during profile move, rolling back", e);
+                if (e instanceof WarehouseException) {
+                    throw (WarehouseException) e;
+                }
+                throw new WarehouseException("Ошибка при перемещении профиля: " + e.getMessage(), e);
             }
 
-            // УДАЛЕНИЕ ИСХОДНОЙ ПАРТИИ
-            boolean deleted = profileRepository.deleteById(profileId);
-            if (!deleted) {
-                throw new WarehouseException("Не удалось удалить исходную партию после объединения");
-            }
-
-            // ОБНОВЛЯЕМ ДАННЫЕ ЦЕЛЕВОГО ПРОФИЛЯ ДЛЯ ВОЗВРАТА
-            targetProfile.setQuantity(targetProfile.getQuantity() + profile.getQuantity());
-            targetProfile.calculateVolume(); // ПЕРЕСЧИТЫВАЕМ ОБЪЕМ
-
-            logger.info("Merged and moved profile: {} from cell {} to cell '{}'. New quantity: {}",
-                    profile.getArticle(), profile.getCellId(), newCell.getName(), targetProfile.getQuantity());
-
-            return targetProfile;
-        } else {
-            // ПРОСТОЕ ПЕРЕМЕЩЕНИЕ ПАРТИИ
-            boolean moved = profileRepository.moveToCell(profileId, newCellId);
-            if (!moved) {
-                throw new WarehouseException("Не удалось переместить профиль");
-            }
-
-            // ОБНОВЛЯЕМ ID ЯЧЕЙКИ В ОБЪЕКТЕ ПРОФИЛЯ
-            profile.setCellId(newCellId);
-
-            logger.info("Moved profile: {} to cell '{}'", profile.getArticle(), newCell.getName());
-
-            return profile;
+        } catch (SQLException e) {
+            logger.error("Database error during profile move transaction", e);
+            throw new WarehouseException("Ошибка базы данных при перемещении профиля", e);
         }
     }
 
@@ -375,6 +402,7 @@ public class WarehouseService {
         logger.debug("Retrieved {} profiles from inventory", profiles.size());
         return profiles;
     }
+
     /**
      * Поиск профилей по артикулу (частичное совпадение)
      *
@@ -442,19 +470,47 @@ public class WarehouseService {
     /**
      * Валидация данных профиля
      */
+    /**
+     * Валидация данных профиля
+     */
     private void validateProfileData(String article, int length, int quantity, String color, Long cellId) {
         if (article == null || article.trim().isEmpty()) {
             throw new WarehouseException("Артикул профиля не может быть пустым");
         }
+
+        String trimmedArticle = article.trim();
+        if (trimmedArticle.length() > 100) {
+            throw new WarehouseException("Артикул не может превышать 100 символов");
+        }
+
+        // Проверка на допустимые символы (буквы, цифры, дефисы, пробелы, точки, запятые, подчеркивания)
+        if (!trimmedArticle.matches("^[a-zA-ZА-Яа-я0-9\\-\\s_.,]+$")) {
+            throw new WarehouseException("Артикул содержит недопустимые символы. Разрешены буквы, цифры, дефисы, пробелы, точки, запятые и подчеркивания");
+        }
+
         if (length <= 0) {
             throw new WarehouseException("Длина профиля должна быть положительной");
         }
+        if (length > 10000) {
+            throw new WarehouseException("Длина не может превышать 10000 мм (10 м)");
+        }
+
         if (quantity <= 0) {
             throw new WarehouseException("Количество профилей должно быть положительным");
         }
+        if (quantity > 100000) {
+            throw new WarehouseException("Количество не может превышать 100000");
+        }
+
         if (color == null || color.trim().isEmpty()) {
             throw new WarehouseException("Цвет профиля не может быть пустым");
         }
+
+        String trimmedColor = color.trim();
+        if (trimmedColor.length() > 50) {
+            throw new WarehouseException("Цвет не может превышать 50 символов");
+        }
+
         if (cellId == null || cellId <= 0) {
             throw new WarehouseException("ID ячейки должен быть указан");
         }

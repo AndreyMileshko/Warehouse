@@ -116,7 +116,7 @@ public class MainViewController {
         });
 
         // КОЛОНКА ДЕЙСТВИЙ С КНОПКАМИ
-        actionsColumn.setCellFactory(param -> new TableCell<Profile, Void>() {
+        actionsColumn.setCellFactory(param -> new TableCell<>() {
 
             private final Button deleteButton = new Button("Удалить");
             private final Button moveButton = new Button("Переместить");
@@ -177,12 +177,12 @@ public class MainViewController {
 
                 // ОБНОВЛЕНИЕ UI В GUI ПОТОКЕ
                 Platform.runLater(() -> {
-                    profilesData.setAll(profiles);
+                    safeUpdateProfilesList(profiles);
                     // Сортировка по колонке ячейки (по возрастанию, лексикографически)
                     cellColumn.setSortType(TableColumn.SortType.ASCENDING);
-                    profilesTable.getSortOrder().clear();  // Очищаем, если нужно (опционально)
-                    profilesTable.getSortOrder().add(cellColumn);  // Добавляем колонку в порядок сортировки
-                    profilesTable.sort();  // Применяем сортировку
+                    profilesTable.getSortOrder().clear();
+                    profilesTable.getSortOrder().add(cellColumn);
+                    profilesTable.sort();
                     updateStatistics();
                     updateStatus("Данные загружены успешно", "success");
                     tableStatusLabel.setText("Загружено профилей: " + profiles.size());
@@ -220,7 +220,6 @@ public class MainViewController {
     private void setupTableListeners() {
         // ОБНОВЛЕНИЕ СТАТУСА ПРИ ИЗМЕНЕНИИ ВЫДЕЛЕНИЯ
         profilesTable.getSelectionModel().selectedItemProperty().addListener(
-
                 (obs, oldSelection, newSelection) -> {
                     if (newSelection != null) {
                         tableStatusLabel.setText("Выбран профиль: " + newSelection.getArticle());
@@ -229,6 +228,75 @@ public class MainViewController {
                     }
                 }
         );
+    }
+
+    // ==================== ПОТОКОБЕЗОПАСНЫЕ МЕТОДЫ ОБНОВЛЕНИЯ ====================
+
+    /**
+     * Потокобезопасное обновление всего списка профилей
+     */
+    private void safeUpdateProfilesList(List<Profile> newProfiles) {
+        if (Platform.isFxApplicationThread()) {
+            profilesData.setAll(newProfiles);
+        } else {
+            Platform.runLater(() -> profilesData.setAll(newProfiles));
+        }
+    }
+
+    /**
+     * Потокобезопасное обновление отдельного профиля
+     */
+    private void safeUpdateProfile(Profile oldProfile, Profile newProfile) {
+        if (oldProfile == null || newProfile == null) {
+            logger.warn("Attempt to update with null profile");
+            return;
+        }
+
+        if (Platform.isFxApplicationThread()) {
+            int index = profilesData.indexOf(oldProfile);
+            if (index >= 0) {
+                profilesData.set(index, newProfile);
+            }
+        } else {
+            Platform.runLater(() -> {
+                int index = profilesData.indexOf(oldProfile);
+                if (index >= 0) {
+                    profilesData.set(index, newProfile);
+                }
+            });
+        }
+    }
+
+    /**
+     * Потокобезопасное удаление профиля
+     */
+    private void safeRemoveProfile(Profile profile) {
+        if (profile == null) {
+            logger.warn("Attempt to remove null profile");
+            return;
+        }
+
+        if (Platform.isFxApplicationThread()) {
+            profilesData.remove(profile);
+        } else {
+            Platform.runLater(() -> profilesData.remove(profile));
+        }
+    }
+
+    /**
+     * Потокобезопасное добавление профиля
+     */
+    private void safeAddProfile(Profile profile) {
+        if (profile == null) {
+            logger.warn("Attempt to add null profile");
+            return;
+        }
+
+        if (Platform.isFxApplicationThread()) {
+            profilesData.add(profile);
+        } else {
+            Platform.runLater(() -> profilesData.add(profile));
+        }
     }
 
     // ==================== ОБРАБОТЧИКИ СОБЫТИЙ МЕНЮ ====================
@@ -288,7 +356,7 @@ public class MainViewController {
                 List<Profile> foundProfiles = warehouseService.searchProfilesByArticle(searchText);
 
                 Platform.runLater(() -> {
-                    profilesData.setAll(foundProfiles);
+                    safeUpdateProfilesList(foundProfiles);
                     updateStatus("Найдено профилей: " + foundProfiles.size(), "success");
                     tableStatusLabel.setText("Результаты поиска: " + foundProfiles.size() + " профилей");
                 });
@@ -308,7 +376,8 @@ public class MainViewController {
         searchField.clear();
         loadInitialData();
     }
-// ==================== ОБРАБОТЧИКИ КОНТЕКСТНОГО МЕНЮ ====================
+
+    // ==================== ОБРАБОТЧИКИ КОНТЕКСТНОГО МЕНЮ ====================
 
     /**
      * Обработчик просмотра деталей из контекстного меню
@@ -330,28 +399,11 @@ public class MainViewController {
     private void handleDeleteProfile() {
         Profile selected = profilesTable.getSelectionModel().getSelectedItem();
         if (selected != null) {
-            // Создаем диалог подтверждения
             confirmDeletion(selected);
         } else {
             showWarning("Выберите профиль", "Пожалуйста, выберите профиль для удаления");
         }
     }
-
-//    @FXML
-//    private void handleViewDetails() {
-//        Profile selected = profilesTable.getSelectionModel().getSelectedItem();
-//        if (selected != null) {
-//            showProfileDetails(selected);
-//        }
-//    }
-//
-//    @FXML
-//    private void handleDeleteProfile() {
-//        Profile selected = profilesTable.getSelectionModel().getSelectedItem();
-//        if (selected != null) {
-//            handleDeleteProfileAction(selected);
-//        }
-//    }
 
     // ==================== ОБРАБОТЧИКИ КОНТЕКСТНОГО МЕНЮ И КНОПОК ====================
 
@@ -487,7 +539,7 @@ public class MainViewController {
 
                 Platform.runLater(() -> {
                     if (deleted) {
-                        profilesData.remove(profile);
+                        safeRemoveProfile(profile);
                         updateStatistics();
                         showInfo("Успех", "Профиль '" + profile.getArticle() + "' удален");
                         updateStatus("Профиль удален", "success");
@@ -559,72 +611,6 @@ public class MainViewController {
         }
     }
 
-    /**
-     * Выдача указанного количества профилей
-     */
-    private void removeProfileQuantity(Profile profile, int quantity) {
-        new Thread(() -> {
-            try {
-                Profile updatedProfile = warehouseService.removeProfile(profile.getId(), quantity);
-
-                Platform.runLater(() -> {
-                    // ОБНОВЛЯЕМ ДАННЫЕ В ТАБЛИЦЕ
-                    int index = profilesData.indexOf(profile);
-                    if (index >= 0) {
-                        if (updatedProfile.getQuantity() > 0) {
-                            // ОБНОВЛЯЕМ КОЛИЧЕСТВО
-                            profilesData.set(index, updatedProfile);
-                        } else {
-                            // УДАЛЯЕМ ПРОФИЛЬ ЕСЛИ КОЛИЧЕСТВО 0
-                            profilesData.remove(profile);
-                        }
-                    }
-
-                    updateStatistics();
-                    showInfo("Успех", "Выдано " + quantity + " шт профиля " + profile.getArticle());
-                    updateStatus("Профиль выдан", "success");
-                });
-
-            } catch (Exception e) {
-                logger.error("Error removing profile quantity", e);
-                Platform.runLater(() -> {
-                    showError("Ошибка выдачи", e.getMessage());
-                    updateStatus("Ошибка выдачи", "error");
-                });
-            }
-        }).start();
-    }
-
-    /**
-     * Перемещение профиля в другую ячейку
-     */
-    private void moveProfileToCell(Profile profile, Long newCellId) {
-        new Thread(() -> {
-            try {
-                Profile movedProfile = warehouseService.moveProfile(profile.getId(), newCellId);
-
-                Platform.runLater(() -> {
-                    // ОБНОВЛЯЕМ ДАННЫЕ В ТАБЛИЦЕ
-                    int index = profilesData.indexOf(profile);
-                    if (index >= 0) {
-                        profilesData.set(index, movedProfile);
-                    }
-
-                    updateStatistics();
-                    showInfo("Успех", "Профиль " + profile.getArticle() + " перемещен");
-                    updateStatus("Профиль перемещен", "success");
-                });
-
-            } catch (Exception e) {
-                logger.error("Error moving profile", e);
-                Platform.runLater(() -> {
-                    showError("Ошибка перемещения", e.getMessage());
-                    updateStatus("Ошибка перемещения", "error");
-                });
-            }
-        }).start();
-    }
-
     private void showProfileDetails(Profile profile) {
         showInfo("Детали профиля",
                 "Артикул: " + profile.getArticle() + "\n" +
@@ -638,7 +624,6 @@ public class MainViewController {
     // ==================== ВСПОМОГАТЕЛЬНЫЕ ДИАЛОГИ ====================
 
     private void showError(String title, String message) {
-
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(title);
         alert.setHeaderText(null);

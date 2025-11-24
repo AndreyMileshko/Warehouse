@@ -2,6 +2,8 @@ package com.warehouse.repository;
 
 import com.warehouse.model.Profile;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -112,12 +114,51 @@ public interface ProfileRepository {
 
     /**
      * Переместить профиль в другую ячейку
+     * Использует собственное соединение с авто-комитом
      *
      * @param id        - идентификатор профиля
      * @param newCellId - идентификатор новой ячейки
      * @return boolean - true если перемещение успешно
      */
     boolean moveToCell(Long id, Long newCellId);
+
+    /**
+     * Переместить профиль в другую ячейку в рамках существующей транзакции
+     * ВАЖНО: Для использования в сложных операциях, требующих атомарности
+     * Управление транзакцией осуществляется вызывающим кодом
+     *
+     * @param id          - идентификатор профиля
+     * @param newCellId   - идентификатор новой ячейки
+     * @param connection  - существующее соединение с БД (транзакция должна быть начата вызывающим кодом)
+     * @return boolean - true если перемещение успешно
+     * @throws SQLException - если произошла ошибка базы данных
+     */
+    boolean moveToCell(Long id, Long newCellId, Connection connection) throws SQLException;
+
+    /**
+     * Удалить профиль по ID в рамках существующей транзакции
+     * ВАЖНО: Для использования в сложных операциях, требующих атомарности
+     * Управление транзакцией осуществляется вызывающим кодом
+     *
+     * @param id         - идентификатор профиля для удаления
+     * @param connection - существующее соединение с БД (транзакция должна быть начата вызывающим кодом)
+     * @return boolean - true если удаление успешно
+     * @throws SQLException - если произошла ошибка базы данных
+     */
+    boolean deleteById(Long id, Connection connection) throws SQLException;
+
+    /**
+     * Увеличить количество профилей в рамках существующей транзакции
+     * ВАЖНО: Для использования в сложных операциях, требующих атомарности
+     * Управление транзакцией осуществляется вызывающим кодом
+     *
+     * @param id         - идентификатор профиля
+     * @param amount     - на сколько увеличить количество
+     * @param connection - существующее соединение с БД (транзакция должна быть начата вызывающим кодом)
+     * @return boolean - true если обновление успешно
+     * @throws SQLException - если произошла ошибка базы данных
+     */
+    boolean increaseQuantity(Long id, int amount, Connection connection) throws SQLException;
 
     /**
      * Найти профили по диапазону длин

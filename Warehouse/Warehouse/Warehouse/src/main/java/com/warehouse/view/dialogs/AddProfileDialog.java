@@ -95,11 +95,33 @@ public class AddProfileDialog {
             // НАСТРОЙКА ВАЛИДАЦИИ ЧИСЛОВЫХ ПОЛЕЙ
             setupValidation();
 
+            // УСТАНАВЛИВАЕМ ОГРАНИЧЕНИЯ ДЛИНЫ ТЕКСТА
+            setupTextLimits();
+
         } catch (Exception e) {
             logger.error("Error initializing dialog data", e);
             statusLabel.setText("Ошибка загрузки данных: " + e.getMessage());
             statusLabel.setStyle("-fx-text-fill: red;");
         }
+    }
+
+    /**
+     * Настройка ограничений длины текста
+     */
+    private void setupTextLimits() {
+        // ОГРАНИЧЕНИЕ ДЛИНЫ АРТИКУЛА (100 символов)
+        articleField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 100) {
+                articleField.setText(oldValue);
+            }
+        });
+
+        // ОГРАНИЧЕНИЕ ДЛИНЫ ЦВЕТА (50 символов)
+        colorField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue.length() > 50) {
+                colorField.setText(oldValue);
+            }
+        });
     }
 
     /**
@@ -111,12 +133,58 @@ public class AddProfileDialog {
             if (!newValue.matches("\\d*")) {
                 lengthField.setText(newValue.replaceAll("[^\\d]", ""));
             }
+
+            // ПРОВЕРКА ПРИ ВВОДЕ
+            if (!newValue.isEmpty()) {
+                try {
+                    int lengthValue = Integer.parseInt(newValue);
+                    if (lengthValue > 10000) {
+                        statusLabel.setText("Предупреждение: Длина не должна превышать 10000 мм");
+                        statusLabel.setStyle("-fx-text-fill: orange;");
+                    } else if (lengthValue <= 0) {
+                        statusLabel.setText("Ошибка: Длина должна быть положительной");
+                        statusLabel.setStyle("-fx-text-fill: red;");
+                    } else {
+                        statusLabel.setText("Продолжайте ввод...");
+                        statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+                    }
+                } catch (NumberFormatException e) {
+                    statusLabel.setText("Ошибка: Некорректная длина");
+                    statusLabel.setStyle("-fx-text-fill: red;");
+                }
+            } else {
+                statusLabel.setText("Заполните все поля");
+                statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+            }
         });
 
         // ВАЛИДАЦИЯ КОЛИЧЕСТВА - ТОЛЬКО ЦЕЛЫЕ ПОЛОЖИТЕЛЬНЫЕ ЧИСЛА
         quantityField.textProperty().addListener((observable, oldValue, newValue) -> {
             if (!newValue.matches("\\d*")) {
                 quantityField.setText(newValue.replaceAll("[^\\d]", ""));
+            }
+
+            // ПРОВЕРКА ПРИ ВВОДЕ
+            if (!newValue.isEmpty()) {
+                try {
+                    int quantityValue = Integer.parseInt(newValue);
+                    if (quantityValue > 100000) {
+                        statusLabel.setText("Предупреждение: Количество не должно превышать 100000");
+                        statusLabel.setStyle("-fx-text-fill: orange;");
+                    } else if (quantityValue <= 0) {
+                        statusLabel.setText("Ошибка: Количество должно быть положительным");
+                        statusLabel.setStyle("-fx-text-fill: red;");
+                    } else {
+                        statusLabel.setText("Продолжайте ввод...");
+                        statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+                    }
+                } catch (NumberFormatException e) {
+                    statusLabel.setText("Ошибка: Некорректное количество");
+                    statusLabel.setStyle("-fx-text-fill: red;");
+                }
+            } else {
+                statusLabel.setText("Заполните все поля");
+                statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
             }
         });
     }
@@ -163,8 +231,25 @@ public class AddProfileDialog {
      */
     private boolean validateInput() {
         // ПРОВЕРКА АРТИКУЛА
-        if (articleField.getText() == null || articleField.getText().trim().isEmpty()) {
+        String article = articleField.getText();
+        if (article == null || article.trim().isEmpty()) {
             statusLabel.setText("Ошибка: Введите артикул профиля");
+            statusLabel.setStyle("-fx-text-fill: red;");
+            articleField.requestFocus();
+            return false;
+        }
+
+        String trimmedArticle = article.trim();
+        if (trimmedArticle.length() > 100) {
+            statusLabel.setText("Ошибка: Артикул не может превышать 100 символов");
+            statusLabel.setStyle("-fx-text-fill: red;");
+            articleField.requestFocus();
+            return false;
+        }
+
+        // ПРОВЕРКА НЕДОПУСТИМЫХ СИМВОЛОВ В АРТИКУЛЕ
+        if (!trimmedArticle.matches("^[a-zA-ZА-Яа-я0-9\\-\\s_.,]+$")) {
+            statusLabel.setText("Ошибка: Артикул содержит недопустимые символы");
             statusLabel.setStyle("-fx-text-fill: red;");
             articleField.requestFocus();
             return false;
@@ -182,6 +267,12 @@ public class AddProfileDialog {
             int lengthValue = Integer.parseInt(lengthField.getText());
             if (lengthValue <= 0) {
                 statusLabel.setText("Ошибка: Длина должна быть положительной");
+                statusLabel.setStyle("-fx-text-fill: red;");
+                lengthField.requestFocus();
+                return false;
+            }
+            if (lengthValue > 10000) { // Максимальная длина 10 метров
+                statusLabel.setText("Ошибка: Длина не может превышать 10000 мм (10 м)");
                 statusLabel.setStyle("-fx-text-fill: red;");
                 lengthField.requestFocus();
                 return false;
@@ -209,6 +300,12 @@ public class AddProfileDialog {
                 quantityField.requestFocus();
                 return false;
             }
+            if (quantityValue > 100000) { // Максимальное количество
+                statusLabel.setText("Ошибка: Количество не может превышать 100000");
+                statusLabel.setStyle("-fx-text-fill: red;");
+                quantityField.requestFocus();
+                return false;
+            }
         } catch (NumberFormatException e) {
             statusLabel.setText("Ошибка: Некорректное количество");
             statusLabel.setStyle("-fx-text-fill: red;");
@@ -217,8 +314,17 @@ public class AddProfileDialog {
         }
 
         // ПРОВЕРКА ЦВЕТА
-        if (colorField.getText() == null || colorField.getText().trim().isEmpty()) {
+        String color = colorField.getText();
+        if (color == null || color.trim().isEmpty()) {
             statusLabel.setText("Ошибка: Введите цвет профиля");
+            statusLabel.setStyle("-fx-text-fill: red;");
+            colorField.requestFocus();
+            return false;
+        }
+
+        String trimmedColor = color.trim();
+        if (trimmedColor.length() > 50) {
+            statusLabel.setText("Ошибка: Цвет не может превышать 50 символов");
             statusLabel.setStyle("-fx-text-fill: red;");
             colorField.requestFocus();
             return false;

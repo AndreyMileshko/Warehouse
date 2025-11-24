@@ -11,7 +11,7 @@ import java.sql.Statement;
 
 /**
  * Класс для управления подключением к базе данных.
- *
+ * <p>
  * ОСОБЕННОСТИ РАБОТЫ С СЕТЕВЫМ ФАЙЛОМ:
  * - AUTO_SERVER=TRUE: H2 автоматически запускает мини-сервер при первом подключении
  * - Все последующие подключения идут через этот мини-сервер
@@ -80,14 +80,14 @@ public class DatabaseConnection {
                 """
             CREATE TABLE IF NOT EXISTS profiles (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                article VARCHAR(100) NOT NULL,
-                length INT NOT NULL CHECK (length > 0),
-                quantity INT NOT NULL CHECK (quantity >= 0),
+                article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
+                length INT NOT NULL CHECK (length > 0 AND length <= 10000),
+                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 100000),
                 volume DOUBLE NOT NULL CHECK (volume >= 0),
-                color VARCHAR(50) NOT NULL,
+                color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
                 cell_id BIGINT NOT NULL,
                 FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
-            )
+                )
             """,
                 """
             -- Вставляем несколько тестовых ячеек для начальной работы
@@ -201,17 +201,17 @@ public class DatabaseConnection {
             CREATE TABLE storage_cells (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
                 name VARCHAR(50) NOT NULL UNIQUE,
-description VARCHAR(255)
+                description VARCHAR(255)
             )
             """,
                 """
-            CREATE TABLE profiles (
+            CREATE TABLE IF NOT EXISTS profiles (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                article VARCHAR(100) NOT NULL,
-                length INT NOT NULL CHECK (length > 0),
-                quantity INT NOT NULL CHECK (quantity >= 0),
+                article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
+                length INT NOT NULL CHECK (length > 0 AND length <= 10000),
+                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 100000),
                 volume DOUBLE NOT NULL CHECK (volume >= 0),
-                color VARCHAR(50) NOT NULL,
+                color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
                 cell_id BIGINT NOT NULL,
                 FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
             )
