@@ -70,8 +70,8 @@
                 <TableColumn fx:id="articleColumn" text="Артикул" prefWidth="400"/>
                 <TableColumn fx:id="lengthColumn" text="Длина,мм"/>
                 <TableColumn fx:id="quantityColumn" text="Кол-во,шт"/>
-                <TableColumn fx:id="volumeColumn" text="Объем" prefWidth="100"/>
-                <TableColumn fx:id="colorColumn" text="Цвет" prefWidth="130"/>
+                <TableColumn fx:id="volumeColumn" text="Общая длина, м" prefWidth="130"/>
+                <TableColumn fx:id="colorColumn" text="Цвет" prefWidth="100"/>
                 <TableColumn fx:id="cellColumn" text="Ячейка"/>
                 <TableColumn fx:id="actionsColumn" text="Действия" prefWidth="250"/>
             </columns>

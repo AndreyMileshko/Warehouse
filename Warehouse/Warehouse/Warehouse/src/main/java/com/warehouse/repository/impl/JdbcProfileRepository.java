@@ -354,7 +354,7 @@ public class JdbcProfileRepository implements ProfileRepository {
         }
 
         Profile profile = profileOpt.get();
-        double newVolume = profile.getLength() * newQuantity;
+        double newVolume = (profile.getLength() * newQuantity) / 1000.0;
 
         String sql = "UPDATE profiles SET quantity = ?, volume = ? WHERE id = ?";
 
@@ -386,7 +386,7 @@ public class JdbcProfileRepository implements ProfileRepository {
     public boolean increaseQuantity(Long id, int amount) {
         // АТОМАРНАЯ операция - безопасна в многопользовательском режиме
         // Используем формулу: volume = (quantity + amount) * length
-        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = (quantity + ?) * length WHERE id = ?";
+        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0 WHERE id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -415,7 +415,7 @@ public class JdbcProfileRepository implements ProfileRepository {
     @Override
     public boolean increaseQuantity(Long id, int amount, Connection connection) throws SQLException {
         // АТОМАРНАЯ операция в рамках транзакции
-        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = (quantity + ?) * length WHERE id = ?";
+        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0 WHERE id = ?";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, amount);
@@ -439,7 +439,7 @@ public class JdbcProfileRepository implements ProfileRepository {
     public boolean decreaseQuantity(Long id, int amount) {
         // АТОМАРНАЯ операция - проверяем, что количество не станет отрицательным
         // Используем формулу: volume = (quantity - amount) * length
-        String sql = "UPDATE profiles SET quantity = quantity - ?, volume = (quantity - ?) * length WHERE id = ? AND quantity - ? >= 0";
+        String sql = "UPDATE profiles SET quantity = quantity - ?, volume = ((quantity - ?) * length) / 1000.0 WHERE id = ? AND quantity - ? >= 0";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {

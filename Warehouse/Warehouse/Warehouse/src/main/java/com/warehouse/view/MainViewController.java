@@ -488,6 +488,13 @@ public class MainViewController {
             dialog.setHeaderText("Создание новой складской ячейки");
             dialog.setContentText("Введите название ячейки:");
 
+            DialogPane dialogPane = dialog.getDialogPane();
+            Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
+            okButton.setText("Создать");
+
+            Button cancelButton = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
+            cancelButton.setText("Отмена");
+
             Optional<String> result = dialog.showAndWait();
             result.ifPresent(name -> {
                 TextInputDialog descDialog = new TextInputDialog();

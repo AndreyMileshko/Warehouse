@@ -113,8 +113,9 @@ public class Profile {
      * - Объем пересчитывается при каждом изменении на клиенте
      * - Сервер БД хранит только конечное значение
      */
+
     public void calculateVolume() {
-        this.volume = this.length * this.quantity;
+        this.volume = (this.length * this.quantity) / 1000.0;
     }
 
     @Override

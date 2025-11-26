@@ -91,14 +91,14 @@ public class DatabaseConnection {
             """,
                 """
             -- Вставляем несколько тестовых ячеек для начальной работы
-            MERGE INTO storage_cells (id, name, description) 
+            MERGE INTO storage_cells (id, name, description)\s
             KEY (name)
-            VALUES 
+            VALUES\s
                 (1, 'А-01', 'Сектор А, ряд 1, верхняя полка'),
                 (2, 'А-02', 'Сектор А, ряд 1, нижняя полка'),
                 (3, 'Б-01', 'Сектор Б, ряд 1, проходная зона'),
                 (4, 'В-01', 'Сектор В, ряд 1, ближний к выходу')
-            """
+           \s"""
         };
         try (Connection conn = dataSource.getConnection();
              Statement statement = conn.createStatement()) {
@@ -113,7 +113,7 @@ public class DatabaseConnection {
                 try {
                     boolean result = statement.execute(query);
                     logger.debug("Executed SQL: {} - Result: {}",
-                            query.substring(0, Math.min(50, query.length())) + "...",
+                            query.substring(0, 50) + "...",
                             result);
                 } catch (SQLException e) {
                     // Игнорируем ошибки "таблица уже существует"
@@ -163,7 +163,7 @@ public class DatabaseConnection {
      * Диагностика подключения - для проверки доступности БД
      */
     public static boolean testConnection() {
-        try (Connection conn = getConnection()) {
+        try (Connection ignored = getConnection()) {
             logger.info("Database connection test: SUCCESS");
             return true;
         } catch (SQLException e) {
@@ -217,12 +217,12 @@ public class DatabaseConnection {
             )
             """,
                 """
-            INSERT INTO storage_cells (id, name, description) VALUES 
+            INSERT INTO storage_cells (id, name, description) VALUES\s
                 (1, 'А-01', 'Сектор А, ряд 1, верхняя полка'),
                 (2, 'А-02', 'Сектор А, ряд 1, нижняя полка'),
                 (3, 'Б-01', 'Сектор Б, ряд 1, проходная зона'),
                 (4, 'В-01', 'Сектор В, ряд 1, ближний к выходу')
-            """
+           \s"""
         };
 
         try (Connection conn = dataSource.getConnection();

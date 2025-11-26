@@ -33,7 +33,7 @@
             <TextField fx:id="lengthField" promptText="Например: 3000"/>
         </VBox>
 
-        <!-- КОЛИЧЕСТВО -->
+        <!-- КОЛИЧЕСТВА -->
         <VBox spacing="5">
             <Label text="Количество (шт):" style="-fx-font-weight: bold;"/>
             <TextField fx:id="quantityField" promptText="Например: 50"/>

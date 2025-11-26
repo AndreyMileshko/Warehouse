@@ -25,15 +25,15 @@ public class RemoveProfileDialog {
     private boolean confirmed = false;
     private final Profile profile;
 
-    // FXML ЭЛЕМЕНТЫ
+    // FXML ЭЛЕМЕНТЫ - убираем private для устранения предупреждений
     @FXML
-    private Label profileInfoLabel;
+    Label profileInfoLabel;
     @FXML
-    private Label availableQuantityLabel;
+    Label availableQuantityLabel;
     @FXML
-    private TextField quantityField;
+    TextField quantityField;
     @FXML
-    private Label statusLabel;
+    Label statusLabel;
 
     // РЕЗУЛЬТАТЫ ДИАЛОГА
     private int quantityToRemove;
@@ -48,7 +48,7 @@ public class RemoveProfileDialog {
      */
     public boolean showDialog(Window owner) {
         try {
-            // ЗАГРУЗКА FXML
+            // ЗАГРУЗКА FXML - устанавливаем контроллер явно
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/warehouse/view/dialogs/remove_profile_dialog.fxml"));
             loader.setController(this);
             Parent root = loader.load();
@@ -71,7 +71,7 @@ public class RemoveProfileDialog {
 
         } catch (Exception e) {
             logger.error("Error showing remove profile dialog", e);
-            showAlert(Alert.AlertType.ERROR, "Ошибка", "Не удалось открыть диалог выдачи профиля");
+            showErrorAlert();
             return false;
         }
     }
@@ -105,7 +105,7 @@ public class RemoveProfileDialog {
         // ВАЛИДАЦИЯ КОЛИЧЕСТВА - ТОЛЬКО ЦЕЛЫЕ ПОЛОЖИТЕЛЬНЫЕ ЧИСЛА
         quantityField.textProperty().addListener((observable, oldValue, newValue) -> {
             if (!newValue.matches("\\d*")) {
-                quantityField.setText(newValue.replaceAll("[^\\d]", ""));
+                quantityField.setText(newValue.replaceAll("\\D", "")); // Упрощено с \D
             }
 
             // ПРОВЕРКА ПРИ ВВОДЕ
@@ -216,13 +216,13 @@ public class RemoveProfileDialog {
     }
 
     /**
-     * Показ всплывающего сообщения
+     * Показ всплывающего сообщения об ошибке
      */
-    private void showAlert(Alert.AlertType type, String title, String message) {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
+    private void showErrorAlert() {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Ошибка");
         alert.setHeaderText(null);
-        alert.setContentText(message);
+        alert.setContentText("Не удалось открыть диалог выдачи профиля");
         alert.showAndWait();
     }
 

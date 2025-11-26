@@ -1,5 +1,9 @@
 package com.warehouse.service;
 
+import com.warehouse.repository.RepositoryFactory;
+import com.warehouse.repository.ProfileRepository;
+import com.warehouse.repository.StorageCellRepository;
+
 /**
  * Фабрика для создания сервисов.
 
@@ -17,10 +21,13 @@ public class ServiceFactory {
     /**
      * Получить основной сервис управления складом
      * Используем синглтон паттерн - один экземпляр на все приложение
+     * Теперь использует dependency injection вместо внутреннего создания зависимостей
      */
     public static WarehouseService getWarehouseService() {
         if (warehouseService == null) {
-            warehouseService = new WarehouseService();
+            StorageCellRepository storageCellRepository = RepositoryFactory.getStorageCellRepository();
+            ProfileRepository profileRepository = RepositoryFactory.getProfileRepository();
+            warehouseService = new WarehouseService(storageCellRepository, profileRepository);
         }
         return warehouseService;
     }
@@ -30,5 +37,18 @@ public class ServiceFactory {
      */
     public static void reset() {
         warehouseService = null;
+    }
+
+    /**
+     * Метод для создания сервиса с кастомными зависимостями (для тестирования)
+     *
+     * @param storageCellRepository - кастомный репозиторий ячеек
+     * @param profileRepository - кастомный репозиторий профилей
+     * @return новый экземпляр WarehouseService
+     */
+    public static WarehouseService createWarehouseService(
+            StorageCellRepository storageCellRepository,
+            ProfileRepository profileRepository) {
+        return new WarehouseService(storageCellRepository, profileRepository);
     }
 }

@@ -2,7 +2,6 @@ package com.warehouse.service;
 
 import com.warehouse.model.Profile;
 import com.warehouse.model.StorageCell;
-import com.warehouse.repository.RepositoryFactory;
 import com.warehouse.repository.ProfileRepository;
 import com.warehouse.repository.StorageCellRepository;
 import org.slf4j.Logger;
@@ -16,13 +15,6 @@ import java.util.Optional;
 /**
  * Основной сервис для управления складскими операциями.
  *
- * ОТВЕТСТВЕННОСТИ:
- * - Инкапсуляция всей бизнес-логики приложения
- * - Валидация входных данных
- * - Обработка транзакций и обеспечение целостности данных
- * - Обработка бизнес-исключений
- * - Координация работы между репозиториями
- *
  * ОСОБЕННОСТИ ДЛЯ МНОГОПОЛЬЗОВАТЕЛЬСКОЙ РАБОТЫ:
  * - Все методы должны быть потокобезопасными
  * - Бизнес-логика должна учитывать возможность конфликтующих операций
@@ -35,22 +27,29 @@ public class WarehouseService {
     private final ProfileRepository profileRepository;
 
     /**
-     * Конструктор с внедрением зависимостей через фабрику
-     * В БУДУЩЕМ: можно заменить на Dependency Injection (Spring, Guice)
-     */
-    public WarehouseService() {
-        this.storageCellRepository = RepositoryFactory.getStorageCellRepository();
-        this.profileRepository = RepositoryFactory.getProfileRepository();
-        logger.info("WarehouseService initialized");
-    }
-
-    /**
-     * Конструктор для тестирования - позволяет передавать mock-репозитории
+     * Основной конструктор с внедрением зависимостей
+     * Теперь сервис не зависит от фабрик - зависимости передаются извне
+     *
+     * @param storageCellRepository - репозиторий ячеек
+     * @param profileRepository - репозиторий профилей
      */
     public WarehouseService(StorageCellRepository storageCellRepository, ProfileRepository profileRepository) {
         this.storageCellRepository = storageCellRepository;
         this.profileRepository = profileRepository;
-        logger.info("WarehouseService initialized with custom repositories (for testing)");
+        logger.info("WarehouseService initialized with dependency injection");
+    }
+
+    /**
+     * Конструктор по умолчанию для обратной совместимости
+     * ИСПОЛЬЗУЕТСЯ ТОЛЬКО ДЛЯ СУЩЕСТВУЮЩЕГО КОДА
+     * В БУДУЩЕМ ЛУЧШЕ ИСПОЛЬЗОВАТЬ ОСНОВНОЙ КОНСТРУКТОР
+     */
+    public WarehouseService() {
+        this(
+                com.warehouse.repository.RepositoryFactory.getStorageCellRepository(),
+                com.warehouse.repository.RepositoryFactory.getProfileRepository()
+        );
+        logger.info("WarehouseService initialized with default factory-based dependencies");
     }
 
     // ==================== ОПЕРАЦИИ С ЯЧЕЙКАМИ ====================
@@ -513,6 +512,11 @@ public class WarehouseService {
 
         if (cellId == null || cellId <= 0) {
             throw new WarehouseException("ID ячейки должен быть указан");
+        }
+
+        long totalLengthMm = (long) length * quantity;
+        if (totalLengthMm > 10_000_000_000L) {
+            throw new WarehouseException("Общая длина партии слишком велика. Максимум: 10,000 км");
         }
     }
 

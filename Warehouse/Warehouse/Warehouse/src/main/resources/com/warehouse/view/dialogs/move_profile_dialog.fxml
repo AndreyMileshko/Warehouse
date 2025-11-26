@@ -6,10 +6,9 @@
 
 <VBox xmlns="http://javafx.com/javafx/17.0.2-ea"
       xmlns:fx="http://javafx.com/fxml/1"
-
       spacing="15"
-      prefWidth="450"
-      prefHeight="350"
+      prefWidth="400"
+      prefHeight="400"
       style="-fx-background-color: white; -fx-border-color: #bdc3c7; -fx-border-width: 1px;">
 
     <padding>
