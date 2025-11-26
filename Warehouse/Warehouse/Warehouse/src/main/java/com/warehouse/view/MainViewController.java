@@ -20,7 +20,9 @@ import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -41,6 +43,7 @@ public class MainViewController {
     // ОСНОВНЫЕ ДАННЫЕ
     private final ObservableList<Profile> profilesData;
     private List<StorageCell> storageCells;
+    private Map<Long, String> cellNameCache;
 
     // FXML ЭЛЕМЕНТЫ
     @FXML
@@ -167,6 +170,8 @@ public class MainViewController {
      */
     private void loadInitialData() {
         updateStatus("Загрузка данных...", "warning");
+        // СБРАСЫВАЕМ КЭШ ПРИ ПЕРЕЗАГРУЗКЕ ДАННЫХ
+        cellNameCache = null;
 
         // ЗАГРУЗКА В ФОНОВОМ ПОТОКЕ ДЛЯ ИЗБЕЖАНИЯ ЗАВИСАНИЯ UI
         new Thread(() -> {
@@ -431,16 +436,20 @@ public class MainViewController {
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
     /**
-     * Поиск названия ячейки по ID
+     * Эффективный поиск названия ячейки по ID (с использованием Map)
      */
     private String findCellNameById(Long cellId) {
         if (storageCells == null) return "Неизвестно";
 
-        return storageCells.stream()
-                .filter(cell -> cell.getId().equals(cellId))
-                .findFirst()
-                .map(StorageCell::getName)
-                .orElse("Ячейка " + cellId);
+        // Создаем Map для быстрого поиска (только при первом вызове)
+        if (cellNameCache == null) {
+            cellNameCache = new HashMap<>();
+            for (StorageCell cell : storageCells) {
+                cellNameCache.put(cell.getId(), cell.getName());
+            }
+        }
+
+        return cellNameCache.getOrDefault(cellId, "Ячейка " + cellId);
     }
 
     private void confirmDeletion(Profile selected) {
@@ -525,6 +534,7 @@ public class MainViewController {
                     updateStatistics();
                     showInfo("Успех", "Ячейка '" + newCell.getName() + "' успешно создана");
                     updateStatus("Ячейка создана: " + newCell.getName(), "success");
+                    cellNameCache = null;
                 });
             } catch (Exception e) {
                 logger.error("Error creating cell", e);

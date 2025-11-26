@@ -27,6 +27,7 @@ public class DatabaseConnection {
         try {
             initializeDataSource();
             initializeDatabaseSchema();
+            createIndexes();
             logger.info("Database connection pool initialized successfully");
         } catch (Exception e) {
             logger.error("Failed to initialize database connection pool", e);
@@ -81,13 +82,13 @@ public class DatabaseConnection {
             CREATE TABLE IF NOT EXISTS profiles (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
                 article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
-                length INT NOT NULL CHECK (length > 0 AND length <= 10000),
-                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 100000),
-                volume DOUBLE NOT NULL CHECK (volume >= 0),
+                length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
+                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
+                volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
                 color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
                 cell_id BIGINT NOT NULL,
                 FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
-                )
+            )
             """,
                 """
             -- Вставляем несколько тестовых ячеек для начальной работы
@@ -113,7 +114,7 @@ public class DatabaseConnection {
                 try {
                     boolean result = statement.execute(query);
                     logger.debug("Executed SQL: {} - Result: {}",
-                            query.substring(0, 50) + "...",
+                            query.substring(0, Math.min(50, query.length())) + "...",
                             result);
                 } catch (SQLException e) {
                     // Игнорируем ошибки "таблица уже существует"
@@ -131,6 +132,58 @@ public class DatabaseConnection {
         } catch (SQLException e) {
             logger.error("Failed to initialize database schema", e);
             throw new RuntimeException("Schema initialization failed. Check database permissions.", e);
+        }
+    }
+
+    /**
+     * Создание индексов для ускорения поисковых запросов
+     */
+    private static void createIndexes() {
+        String[] createIndexQueries = {
+                """
+            -- Индексы для ускорения поиска профилей
+            CREATE INDEX IF NOT EXISTS idx_profiles_article ON profiles(article)
+            """,
+                """
+            CREATE INDEX IF NOT EXISTS idx_profiles_cell_id ON profiles(cell_id)
+            """,
+                """
+            CREATE INDEX IF NOT EXISTS idx_profiles_color ON profiles(color)
+            """,
+                """
+            CREATE INDEX IF NOT EXISTS idx_profiles_length ON profiles(length)
+            """,
+                """
+            -- Индекс для ускорения поиска ячеек
+            CREATE INDEX IF NOT EXISTS idx_storage_cells_name ON storage_cells(name)
+            """
+        };
+
+        try (Connection conn = dataSource.getConnection();
+             Statement statement = conn.createStatement()) {
+
+            conn.setAutoCommit(true);
+            logger.info("Creating database indexes...");
+
+            for (String query : createIndexQueries) {
+                try {
+                    statement.execute(query);
+                    logger.debug("Created index: {}", query.substring(0, Math.min(60, query.length())));
+                } catch (SQLException e) {
+                    // Игнорируем ошибки "индекс уже существует"
+                    if (!e.getMessage().contains("already exists")) {
+                        logger.warn("Index creation warning: {}", e.getMessage());
+                    } else {
+                        logger.debug("Index already exists, continuing...");
+                    }
+                }
+            }
+
+            logger.info("Database indexes created successfully");
+
+        } catch (SQLException e) {
+            logger.error("Failed to create database indexes", e);
+            throw new RuntimeException("Index creation failed", e);
         }
     }
 
@@ -208,9 +261,9 @@ public class DatabaseConnection {
             CREATE TABLE IF NOT EXISTS profiles (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
                 article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
-                length INT NOT NULL CHECK (length > 0 AND length <= 10000),
-                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 100000),
-                volume DOUBLE NOT NULL CHECK (volume >= 0),
+                length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
+                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
+                volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
                 color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
                 cell_id BIGINT NOT NULL,
                 FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT

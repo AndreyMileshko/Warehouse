@@ -176,7 +176,7 @@ public class WarehouseService {
         logger.info("Adding profile: {} ({}mm, {}pcs, {}) to cell id: {}",
                 article, length, quantity, color, cellId);
 
-        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
+        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ (включая проверку переполнения)
         validateProfileData(article, length, quantity, color, cellId);
 
         // ПРОВЕРКА СУЩЕСТВОВАНИЯ ЯЧЕЙКИ
