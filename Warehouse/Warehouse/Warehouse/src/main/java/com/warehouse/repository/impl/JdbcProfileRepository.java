@@ -327,6 +327,9 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public boolean deleteById(Long id, Connection connection) throws SQLException {
+        if (connection == null || connection.isClosed()) {
+            throw new SQLException("Connection is null or closed");
+        }
         String sql = "DELETE FROM profiles WHERE id = ?";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
@@ -414,6 +417,9 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public boolean increaseQuantity(Long id, int amount, Connection connection) throws SQLException {
+        if (connection == null || connection.isClosed()) {
+            throw new SQLException("Connection is null or closed");
+        }
         // АТОМАРНАЯ операция в рамках транзакции
         String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0 WHERE id = ?";
 
@@ -501,6 +507,9 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public boolean moveToCell(Long id, Long newCellId, Connection connection) throws SQLException {
+        if (connection == null || connection.isClosed()) {
+            throw new SQLException("Connection is null or closed");
+        }
         String sql = "UPDATE profiles SET cell_id = ? WHERE id = ?";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {

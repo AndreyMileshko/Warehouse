@@ -14,7 +14,7 @@ import java.util.Optional;
 
 /**
  * Основной сервис для управления складскими операциями.
- *
+
  * ОСОБЕННОСТИ ДЛЯ МНОГОПОЛЬЗОВАТЕЛЬСКОЙ РАБОТЫ:
  * - Все методы должны быть потокобезопасными
  * - Бизнес-логика должна учитывать возможность конфликтующих операций
@@ -37,19 +37,6 @@ public class WarehouseService {
         this.storageCellRepository = storageCellRepository;
         this.profileRepository = profileRepository;
         logger.info("WarehouseService initialized with dependency injection");
-    }
-
-    /**
-     * Конструктор по умолчанию для обратной совместимости
-     * ИСПОЛЬЗУЕТСЯ ТОЛЬКО ДЛЯ СУЩЕСТВУЮЩЕГО КОДА
-     * В БУДУЩЕМ ЛУЧШЕ ИСПОЛЬЗОВАТЬ ОСНОВНОЙ КОНСТРУКТОР
-     */
-    public WarehouseService() {
-        this(
-                com.warehouse.repository.RepositoryFactory.getStorageCellRepository(),
-                com.warehouse.repository.RepositoryFactory.getProfileRepository()
-        );
-        logger.info("WarehouseService initialized with default factory-based dependencies");
     }
 
     // ==================== ОПЕРАЦИИ С ЯЧЕЙКАМИ ====================
@@ -293,7 +280,6 @@ public class WarehouseService {
         StorageCell newCell = storageCellRepository.findById(newCellId)
                 .orElseThrow(() -> new WarehouseException("Ячейка с ID " + newCellId + " не найдена"));
 
-        // ПОИСК СУЩЕСТВУЮЩЕЙ ПАРТИИ ТАКОГО ЖЕ ПРОФИЛЯ В НОВОЙ ЯЧЕЙКЕ
         Optional<Profile> existingProfileInNewCell = findExistingProfileInCell(
                 profile.getArticle(), profile.getLength(), profile.getColor(), newCellId);
 
@@ -344,11 +330,19 @@ public class WarehouseService {
                 }
 
                 conn.commit(); // ПОДТВЕРЖДАЕМ ТРАНЗАКЦИЮ
+                logger.debug("Transaction committed successfully for profile move");
                 return resultProfile;
 
             } catch (Exception e) {
-                conn.rollback(); // ОТКАТ ПРИ ОШИБКЕ
-                logger.error("Transaction failed during profile move, rolling back", e);
+                // ОБЯЗАТЕЛЬНЫЙ ОТКАТ ПРИ ЛЮБОЙ ОШИБКЕ
+                try {
+                    conn.rollback();
+                    logger.info("Transaction rolled back due to error");
+                } catch (SQLException rollbackEx) {
+                    logger.error("Failed to rollback transaction", rollbackEx);
+                }
+
+                logger.error("Transaction failed during profile move", e);
                 if (e instanceof WarehouseException) {
                     throw (WarehouseException) e;
                 }
@@ -465,10 +459,6 @@ public class WarehouseService {
     }
 
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
-
-    /**
-     * Валидация данных профиля
-     */
     /**
      * Валидация данных профиля
      */
@@ -514,9 +504,14 @@ public class WarehouseService {
             throw new WarehouseException("ID ячейки должен быть указан");
         }
 
-        long totalLengthMm = (long) length * quantity;
-        if (totalLengthMm > 10_000_000_000L) {
-            throw new WarehouseException("Общая длина партии слишком велика. Максимум: 10,000 км");
+        // ИСПРАВЛЕНИЕ: Безопасный расчет для избежания переполнения
+        try {
+            long totalLengthMm = Math.multiplyExact((long) length, (long) quantity);
+            if (totalLengthMm > 10_000_000_000L) { // 10,000 км
+                throw new WarehouseException("Общая длина партии слишком велика. Максимум: 10,000 км");
+            }
+        } catch (ArithmeticException e) {
+            throw new WarehouseException("Общая длина партии слишком велика. Произошло переполнение при расчете");
         }
     }
 

@@ -20,10 +20,10 @@ import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Контроллер для главного окна приложения.
@@ -43,7 +43,7 @@ public class MainViewController {
     // ОСНОВНЫЕ ДАННЫЕ
     private final ObservableList<Profile> profilesData;
     private List<StorageCell> storageCells;
-    private Map<Long, String> cellNameCache;
+    private final Map<Long, String> cellNameCache = new ConcurrentHashMap<>();
 
     // FXML ЭЛЕМЕНТЫ
     @FXML
@@ -171,7 +171,7 @@ public class MainViewController {
     private void loadInitialData() {
         updateStatus("Загрузка данных...", "warning");
         // СБРАСЫВАЕМ КЭШ ПРИ ПЕРЕЗАГРУЗКЕ ДАННЫХ
-        cellNameCache = null;
+        cellNameCache.clear(); // ЗАМЕНИЛИ resetCellNameCache() на cellNameCache.clear()
 
         // ЗАГРУЗКА В ФОНОВОМ ПОТОКЕ ДЛЯ ИЗБЕЖАНИЯ ЗАВИСАНИЯ UI
         new Thread(() -> {
@@ -183,6 +183,8 @@ public class MainViewController {
                 // ОБНОВЛЕНИЕ UI В GUI ПОТОКЕ
                 Platform.runLater(() -> {
                     safeUpdateProfilesList(profiles);
+                    // ОБНОВЛЯЕМ КЭШ ЯЧЕЕК
+                    updateCellNameCache();
                     // Сортировка по колонке ячейки (по возрастанию, лексикографически)
                     cellColumn.setSortType(TableColumn.SortType.ASCENDING);
                     profilesTable.getSortOrder().clear();
@@ -242,9 +244,15 @@ public class MainViewController {
      */
     private void safeUpdateProfilesList(List<Profile> newProfiles) {
         if (Platform.isFxApplicationThread()) {
-            profilesData.setAll(newProfiles);
+            synchronized (profilesData) {
+                profilesData.setAll(newProfiles);
+            }
         } else {
-            Platform.runLater(() -> profilesData.setAll(newProfiles));
+            Platform.runLater(() -> {
+                synchronized (profilesData) {
+                    profilesData.setAll(newProfiles);
+                }
+            });
         }
     }
 
@@ -258,15 +266,19 @@ public class MainViewController {
         }
 
         if (Platform.isFxApplicationThread()) {
-            int index = profilesData.indexOf(oldProfile);
-            if (index >= 0) {
-                profilesData.set(index, newProfile);
-            }
-        } else {
-            Platform.runLater(() -> {
+            synchronized (profilesData) {
                 int index = profilesData.indexOf(oldProfile);
                 if (index >= 0) {
                     profilesData.set(index, newProfile);
+                }
+            }
+        } else {
+            Platform.runLater(() -> {
+                synchronized (profilesData) {
+                    int index = profilesData.indexOf(oldProfile);
+                    if (index >= 0) {
+                        profilesData.set(index, newProfile);
+                    }
                 }
             });
         }
@@ -282,9 +294,15 @@ public class MainViewController {
         }
 
         if (Platform.isFxApplicationThread()) {
-            profilesData.remove(profile);
+            synchronized (profilesData) {
+                profilesData.remove(profile);
+            }
         } else {
-            Platform.runLater(() -> profilesData.remove(profile));
+            Platform.runLater(() -> {
+                synchronized (profilesData) {
+                    profilesData.remove(profile);
+                }
+            });
         }
     }
 
@@ -298,9 +316,15 @@ public class MainViewController {
         }
 
         if (Platform.isFxApplicationThread()) {
-            profilesData.add(profile);
+            synchronized (profilesData) {
+                profilesData.add(profile);
+            }
         } else {
-            Platform.runLater(() -> profilesData.add(profile));
+            Platform.runLater(() -> {
+                synchronized (profilesData) {
+                    profilesData.add(profile);
+                }
+            });
         }
     }
 
@@ -436,20 +460,35 @@ public class MainViewController {
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
     /**
-     * Эффективный поиск названия ячейки по ID (с использованием Map)
+     * Эффективный поиск названия ячейки по ID (с использованием умного кэширования)
      */
     private String findCellNameById(Long cellId) {
         if (storageCells == null) return "Неизвестно";
 
-        // Создаем Map для быстрого поиска (только при первом вызове)
-        if (cellNameCache == null) {
-            cellNameCache = new HashMap<>();
+        // Проверяем кэш
+        String cachedName = cellNameCache.get(cellId);
+        if (cachedName != null) {
+            return cachedName;
+        }
+
+        // Если нет в кэше - ищем в списке ячеек и заполняем кэш
+        for (StorageCell cell : storageCells) {
+            cellNameCache.put(cell.getId(), cell.getName());
+        }
+
+        // Теперь должно быть в кэше
+        return cellNameCache.getOrDefault(cellId, "Ячейка " + cellId);
+    }
+    /**
+     * Метод для обновления кэша при изменении данных ячеек
+     */
+    private void updateCellNameCache() {
+        cellNameCache.clear();
+        if (storageCells != null) {
             for (StorageCell cell : storageCells) {
                 cellNameCache.put(cell.getId(), cell.getName());
             }
         }
-
-        return cellNameCache.getOrDefault(cellId, "Ячейка " + cellId);
     }
 
     private void confirmDeletion(Profile selected) {
@@ -531,10 +570,11 @@ public class MainViewController {
                 Platform.runLater(() -> {
                     // ПЕРЕЗАГРУЖАЕМ ДАННЫЕ ЯЧЕЕК
                     storageCells = warehouseService.getAllStorageCells();
+                    // ОБНОВЛЯЕМ КЭШ
+                    updateCellNameCache();
                     updateStatistics();
                     showInfo("Успех", "Ячейка '" + newCell.getName() + "' успешно создана");
                     updateStatus("Ячейка создана: " + newCell.getName(), "success");
-                    cellNameCache = null;
                 });
             } catch (Exception e) {
                 logger.error("Error creating cell", e);

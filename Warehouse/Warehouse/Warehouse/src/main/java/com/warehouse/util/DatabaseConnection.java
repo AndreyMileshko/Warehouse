@@ -5,6 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -25,6 +26,7 @@ public class DatabaseConnection {
     // Статический блок инициализации - выполняется при первой загрузке класса
     static {
         try {
+            createLogsDirectory(); // СОЗДАЕМ ПАПКУ ЛОГОВ
             initializeDataSource();
             initializeDatabaseSchema();
             createIndexes();
@@ -32,6 +34,23 @@ public class DatabaseConnection {
         } catch (Exception e) {
             logger.error("Failed to initialize database connection pool", e);
             throw new RuntimeException("Database initialization failed. Check database configuration.", e);
+        }
+    }
+
+    /**
+     * Создание папки logs для хранения лог-файлов
+     */
+    private static void createLogsDirectory() {
+        File logsDir = new File("logs");
+        if (!logsDir.exists()) {
+            boolean created = logsDir.mkdirs();
+            if (created) {
+                logger.info("Created logs directory: {}", logsDir.getAbsolutePath());
+            } else {
+                logger.warn("Failed to create logs directory: {}", logsDir.getAbsolutePath());
+            }
+        } else {
+            logger.debug("Logs directory already exists: {}", logsDir.getAbsolutePath());
         }
     }
 
@@ -69,53 +88,49 @@ public class DatabaseConnection {
      * Создание таблиц и начальных данных, если они не существуют
      */
     private static void initializeDatabaseSchema() {
-        // SQL скрипты для создания таблиц
         String[] createTableQueries = {
                 """
-            CREATE TABLE IF NOT EXISTS storage_cells (
-                id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                name VARCHAR(50) NOT NULL UNIQUE,
-                description VARCHAR(255)
-            )
-            """,
+        CREATE TABLE IF NOT EXISTS storage_cells (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(50) NOT NULL UNIQUE,
+            description VARCHAR(255)
+        )
+        """,
                 """
-            CREATE TABLE IF NOT EXISTS profiles (
-                id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
-                length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
-                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
-                volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
-                color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
-                cell_id BIGINT NOT NULL,
-                FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
-            )
-            """,
+        CREATE TABLE IF NOT EXISTS profiles (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
+            length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
+            quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
+            volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
+            color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
+            cell_id BIGINT NOT NULL,
+            FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
+        )
+        """,
                 """
-            -- Вставляем несколько тестовых ячеек для начальной работы
-            MERGE INTO storage_cells (id, name, description)\s
-            KEY (name)
-            VALUES\s
-                (1, 'А-01', 'Сектор А, ряд 1, верхняя полка'),
-                (2, 'А-02', 'Сектор А, ряд 1, нижняя полка'),
-                (3, 'Б-01', 'Сектор Б, ряд 1, проходная зона'),
-                (4, 'В-01', 'Сектор В, ряд 1, ближний к выходу')
-           \s"""
+        -- Вставляем несколько тестовых ячеек для начальной работы
+        MERGE INTO storage_cells (id, name, description)\s
+        KEY (name)
+        VALUES\s
+            (1, 'А-01', 'Сектор А, ряд 1, верхняя полка'),
+            (2, 'А-02', 'Сектор А, ряд 1, нижняя полка'),
+            (3, 'Б-01', 'Сектор Б, ряд 1, проходная зона'),
+            (4, 'В-01', 'Сектор В, ряд 1, ближний к выходу')
+       \s"""
         };
+
         try (Connection conn = dataSource.getConnection();
              Statement statement = conn.createStatement()) {
 
-            // Устанавливаем автоматический коммит для DDL операций
-            conn.setAutoCommit(true);
-
             logger.info("Initializing database schema...");
 
-            // Выполняем все CREATE запросы
             for (String query : createTableQueries) {
                 try {
-                    boolean result = statement.execute(query);
-                    logger.debug("Executed SQL: {} - Result: {}",
-                            query.substring(0, Math.min(50, query.length())) + "...",
-                            result);
+                    // ИСПРАВЛЕНИЕ: убираем переменную result
+                    statement.execute(query);
+                    logger.debug("Executed SQL: {}",
+                            query.substring(0, 50) + "...");
                 } catch (SQLException e) {
                     // Игнорируем ошибки "таблица уже существует"
                     if (!e.getMessage().contains("already exists")) {
@@ -168,7 +183,7 @@ public class DatabaseConnection {
             for (String query : createIndexQueries) {
                 try {
                     statement.execute(query);
-                    logger.debug("Created index: {}", query.substring(0, Math.min(60, query.length())));
+                    logger.debug("Created index: {}", query.substring(0, 60));
                 } catch (SQLException e) {
                     // Игнорируем ошибки "индекс уже существует"
                     if (!e.getMessage().contains("already exists")) {

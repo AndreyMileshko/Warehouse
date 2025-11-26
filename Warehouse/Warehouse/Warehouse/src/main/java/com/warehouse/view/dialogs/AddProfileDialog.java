@@ -139,8 +139,8 @@ public class AddProfileDialog {
                 try {
                     int lengthValue = Integer.parseInt(newValue);
                     if (lengthValue > 10000) {
-                        statusLabel.setText("Предупреждение: Длина не должна превышать 10000 мм");
-                        statusLabel.setStyle("-fx-text-fill: orange;");
+                        statusLabel.setText("Ошибка: Длина не должна превышать 10000 мм");
+                        statusLabel.setStyle("-fx-text-fill: red;");
                     } else if (lengthValue <= 0) {
                         statusLabel.setText("Ошибка: Длина должна быть положительной");
                         statusLabel.setStyle("-fx-text-fill: red;");
@@ -169,14 +169,30 @@ public class AddProfileDialog {
                 try {
                     int quantityValue = Integer.parseInt(newValue);
                     if (quantityValue > 100000) {
-                        statusLabel.setText("Предупреждение: Количество не должно превышать 100000");
-                        statusLabel.setStyle("-fx-text-fill: orange;");
+                        statusLabel.setText("Ошибка: Количество не должно превышать 100000");
+                        statusLabel.setStyle("-fx-text-fill: red;");
                     } else if (quantityValue <= 0) {
                         statusLabel.setText("Ошибка: Количество должно быть положительным");
                         statusLabel.setStyle("-fx-text-fill: red;");
                     } else {
-                        statusLabel.setText("Продолжайте ввод...");
-                        statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+                        // ПРОВЕРКА ОБЩЕЙ ДЛИНЫ
+                        try {
+                            String lengthText = lengthField.getText();
+                            if (!lengthText.isEmpty()) {
+                                int lengthValue = Integer.parseInt(lengthText);
+                                long totalLength = Math.multiplyExact((long) lengthValue, (long) quantityValue);
+                                if (totalLength > 10_000_000_000L) {
+                                    statusLabel.setText("Предупреждение: Общая длина превышает 10,000 км");
+                                    statusLabel.setStyle("-fx-text-fill: orange;");
+                                } else {
+                                    statusLabel.setText("Продолжайте ввод...");
+                                    statusLabel.setStyle("-fx-text-fill: #7f8c8d;");
+                                }
+                            }
+                        } catch (ArithmeticException e) {
+                            statusLabel.setText("Ошибка: Слишком большое количество для указанной длины");
+                            statusLabel.setStyle("-fx-text-fill: red;");
+                        }
                     }
                 } catch (NumberFormatException e) {
                     statusLabel.setText("Ошибка: Некорректное количество");

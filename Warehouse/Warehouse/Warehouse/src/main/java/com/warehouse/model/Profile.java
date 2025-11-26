@@ -1,5 +1,8 @@
 package com.warehouse.model;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Сущность "Партия профилей"
  * ВАЖНО ДЛЯ МНОГОПОЛЬЗОВАТЕЛЬСКОЙ РАБОТЫ:
@@ -9,6 +12,8 @@ package com.warehouse.model;
  * - H2 обеспечивает целостность данных на уровне транзакций
  */
 public class Profile {
+    private static final Logger logger = LoggerFactory.getLogger(Profile.class);
+
     private Long id;
     private String article;
     private int length; // в миллиметрах
@@ -113,9 +118,16 @@ public class Profile {
      * - Объем пересчитывается при каждом изменении на клиенте
      * - Сервер БД хранит только конечное значение
      */
-
     public void calculateVolume() {
-        this.volume = (this.length * this.quantity) / 1000.0;
+        try {
+            // Безопасный расчет для избежания переполнения
+            long totalLength = Math.multiplyExact(this.length, this.quantity);
+            this.volume = totalLength / 1000.0;
+        } catch (ArithmeticException e) {
+            // В случае переполнения устанавливаем максимальное значение
+            this.volume = Double.MAX_VALUE;
+            logger.warn("Volume calculation overflow for profile: {}", this.article);
+        }
     }
 
     @Override
