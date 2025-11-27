@@ -61,7 +61,7 @@ public class WarehouseApp extends Application {
             // НАСТРОЙКА ЗАКРЫТИЯ ПРИЛОЖЕНИЯ
             primaryStage.setOnCloseRequest(event -> {
                 logger.info("Application closing...");
-                DatabaseConnection.closeDataSource();
+                // Закрытие пула соединений теперь в методе stop()
             });
 
             // ПОКАЗЫВАЕМ ОКНО
@@ -75,6 +75,35 @@ public class WarehouseApp extends Application {
                     "Не удалось запустить приложение:\n" + e.getMessage()
             );
         }
+    }
+
+    /**
+     * Метод вызывается автоматически при завершении приложения
+     * Гарантированно выполняется при любом способе закрытия приложения
+     */
+    @Override
+    public void stop() throws Exception {
+        logger.info("Application stopping - cleaning up resources...");
+
+        try {
+            // ЗАКРЫВАЕМ ПУЛ СОЕДИНЕНИЙ С БАЗОЙ ДАННЫХ
+            DatabaseConnection.closeDataSource();
+            logger.info("Database connection pool closed successfully");
+        } catch (Exception e) {
+            logger.error("Error closing database connection pool", e);
+        }
+
+        // ДОПОЛНИТЕЛЬНАЯ ОЧИСТКА РЕСУРСОВ
+        try {
+            // Принудительный вызов сборщика мусора (опционально)
+            System.gc();
+            logger.debug("Garbage collector called");
+        } catch (Exception e) {
+            logger.warn("Error during final cleanup", e);
+        }
+
+        logger.info("Application stopped successfully");
+        super.stop(); // Важно вызывать родительский метод
     }
 
     /**
