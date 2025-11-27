@@ -86,8 +86,6 @@
                         <MenuItem text="Выдать профиль" onAction="#handleRemoveProfile"/>
                         <MenuItem text="Переместить профиль" onAction="#handleMoveProfile"/>
                         <SeparatorMenuItem/>
-                        <MenuItem text="Удалить профиль" onAction="#handleDeleteProfile"
-                                  style="-fx-text-fill: #e74c3c;"/>
                     </items>
                 </ContextMenu>
             </contextMenu>

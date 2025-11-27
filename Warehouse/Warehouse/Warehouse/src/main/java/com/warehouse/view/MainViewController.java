@@ -95,7 +95,6 @@ public class MainViewController {
 
     private void setupActionsColumn() {
         actionsColumn.setCellFactory(param -> new TableCell<>() {
-            private final Button deleteButton = new Button("Удалить");
             private final Button moveButton = new Button("Переместить");
             private final Button removeButton = new Button("Выдать");
 
@@ -104,11 +103,9 @@ public class MainViewController {
             }
 
             private void setupActionButtons() {
-                deleteButton.getStyleClass().addAll("table-button", "delete-button");
                 moveButton.getStyleClass().add("table-button");
                 removeButton.getStyleClass().add("table-button");
 
-                deleteButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()), "delete"));
                 moveButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()), "move"));
                 removeButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()), "remove"));
             }
@@ -119,7 +116,8 @@ public class MainViewController {
                 if (empty) {
                     setGraphic(null);
                 } else {
-                    HBox buttons = new HBox(5, removeButton, moveButton, deleteButton);
+                    // ТОЛЬКО ДВЕ КНОПКИ: Выдать и Переместить
+                    HBox buttons = new HBox(5, removeButton, moveButton);
                     buttons.setAlignment(javafx.geometry.Pos.CENTER);
                     setGraphic(buttons);
                 }
@@ -215,16 +213,6 @@ public class MainViewController {
         }
     }
 
-    @FXML
-    private void handleDeleteProfile() {
-        Profile selected = getSelectedProfile();
-        if (selected != null) {
-            confirmProfileDeletion(selected);
-        } else {
-            showNoProfileSelectedWarning("удаления");
-        }
-    }
-
     // === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ДЛЯ UI ===
 
     private Profile getSelectedProfile() {
@@ -237,7 +225,6 @@ public class MainViewController {
 
     private void handleProfileAction(Profile profile, String action) {
         switch (action) {
-            case "delete" -> confirmProfileDeletion(profile);
             case "move" -> showMoveProfileDialog(profile);
             case "remove" -> showRemoveProfileDialog(profile);
         }
@@ -342,7 +329,7 @@ public class MainViewController {
 
     private void setupDialogButtons(DialogPane dialogPane) {
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
-        okButton.setText("Создать");
+        okButton.setText("Ок");
         Button cancelButton = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
         cancelButton.setText("Отмена");
     }
