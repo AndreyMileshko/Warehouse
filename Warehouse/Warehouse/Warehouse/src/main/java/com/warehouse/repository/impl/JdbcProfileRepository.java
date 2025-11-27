@@ -285,36 +285,26 @@ public class JdbcProfileRepository implements ProfileRepository {
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            addProfileToDatabase(profile, stmt);
+            stmt.setString(1, profile.getArticle());
+            stmt.setInt(2, profile.getLength());
+            stmt.setInt(3, profile.getQuantity());
+            stmt.setDouble(4, profile.getVolume());
+            stmt.setString(5, profile.getColor());
+            stmt.setLong(6, profile.getCellId());
             stmt.setLong(7, profile.getId());
-            stmt.setInt(8, profile.getVersion()); // Текущая версия для проверки
+            stmt.setInt(8, profile.getVersion());
 
             int affectedRows = stmt.executeUpdate();
             if (affectedRows == 0) {
-                // Проверяем, существует ли еще профиль
-                Optional<Profile> existing = findById(profile.getId());
-                if (existing.isEmpty()) {
-                    throw new WarehouseException("Профиль с ID " + profile.getId() + " не найден");
-                } else {
-                    throw new WarehouseException("Конфликт версий при обновлении профиля. Данные были изменены другим пользователем.");
-                }
+                throw new WarehouseException("Конфликт версий при обновлении профиля. Данные были изменены другим пользователем.");
             }
-
-            // Обновляем версию в объекте
-            profile.setVersion(profile.getVersion() + 1);
 
             logger.info("Updated profile: {} (id: {})", profile.getArticle(), profile.getId());
 
         } catch (SQLException e) {
             logger.error("Error updating profile: {} (id: {}) in network database",
                     profile.getArticle(), profile.getId(), e);
-
-            // Проверяем нарушение внешнего ключа
-            if (e.getMessage().contains("foreign key constraint")) {
-                throw new RuntimeException("Ячейка с ID " + profile.getCellId() + " не существует", e);
-            } else {
-                throw new RuntimeException("Database error while updating profile", e);
-            }
+            throw new RuntimeException("Database error while updating profile", e);
         }
 
         return profile;
