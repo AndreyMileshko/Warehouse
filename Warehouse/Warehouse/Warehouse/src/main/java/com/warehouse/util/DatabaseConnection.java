@@ -29,6 +29,7 @@ public class DatabaseConnection {
             createLogsDirectory(); // СОЗДАЕМ ПАПКУ ЛОГОВ
             initializeDataSource();
             initializeDatabaseSchema();
+            migrateExistingData();      // ДОБАВЛЯЕМ ВЫЗОВ МИГРАЦИИ
             createIndexes();
             logger.info("Database connection pool initialized successfully");
         } catch (Exception e) {
@@ -101,11 +102,12 @@ public class DatabaseConnection {
         CREATE TABLE IF NOT EXISTS profiles (
             id BIGINT AUTO_INCREMENT PRIMARY KEY,
             article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
-            length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
-            quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
-            volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
+            length INT NOT NULL CHECK (length > 0 AND length <= 10000),
+            quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000),
+            volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),
             color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
             cell_id BIGINT NOT NULL,
+            version INT NOT NULL DEFAULT 0, -- ДОБАВЛЯЕМ поле версии
             FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
         )
         """
@@ -257,24 +259,25 @@ public class DatabaseConnection {
                 "DROP TABLE IF EXISTS profiles",
                 "DROP TABLE IF EXISTS storage_cells",
                 """
-            CREATE TABLE storage_cells (
-                id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                name VARCHAR(50) NOT NULL UNIQUE,
-                description VARCHAR(255)
-            )
-            """,
+        CREATE TABLE storage_cells (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(50) NOT NULL UNIQUE,
+            description VARCHAR(255)
+        )
+        """,
                 """
-            CREATE TABLE IF NOT EXISTS profiles (
-                id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
-                length INT NOT NULL CHECK (length > 0 AND length <= 10000),        -- до 10м
-                quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000), -- до 1 млн шт
-                volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),   -- до 10,000 км
-                color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
-                cell_id BIGINT NOT NULL,
-                FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
-            )
-            """
+        CREATE TABLE profiles (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            article VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(article)) > 0 AND LENGTH(article) <= 100),
+            length INT NOT NULL CHECK (length > 0 AND length <= 10000),
+            quantity INT NOT NULL CHECK (quantity >= 0 AND quantity <= 1000000),
+            volume DOUBLE NOT NULL CHECK (volume >= 0 AND volume <= 10000000),
+            color VARCHAR(50) NOT NULL CHECK (LENGTH(TRIM(color)) > 0 AND LENGTH(color) <= 50),
+            cell_id BIGINT NOT NULL,
+            version INT NOT NULL DEFAULT 0, -- ДОБАВЛЯЕМ поле версии
+            FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
+        )
+        """
         };
 
         try (Connection conn = dataSource.getConnection();
@@ -299,6 +302,23 @@ public class DatabaseConnection {
         } catch (SQLException e) {
             logger.error("Failed to recreate tables", e);
             throw new RuntimeException("Table recreation failed", e);
+        }
+    }
+
+    /**
+     * Миграция существующих данных - добавление поля version
+     */
+    public static void migrateExistingData() {
+        String migrateSql = "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 0";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt = conn.createStatement()) {
+
+            stmt.execute(migrateSql);
+            logger.info("Database migration completed - version column added");
+
+        } catch (SQLException e) {
+            logger.warn("Database migration may have already been applied: {}", e.getMessage());
         }
     }
 }

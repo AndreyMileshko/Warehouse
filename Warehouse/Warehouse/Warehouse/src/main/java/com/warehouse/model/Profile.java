@@ -21,6 +21,7 @@ public class Profile {
     private double volume; // Расчетное поле
     private String color;
     private Long cellId; // Ссылка на ячейку (внешний ключ)
+    private int version;
 
     // Конструкторы
     public Profile() {
@@ -69,6 +70,13 @@ public class Profile {
     public void setLength(int length) {
         this.length = length;
         calculateVolume();
+    }
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 
     /**
@@ -120,11 +128,10 @@ public class Profile {
      */
     public void calculateVolume() {
         try {
-            // Безопасный расчет для избежания переполнения
             long totalLength = Math.multiplyExact(this.length, this.quantity);
             this.volume = totalLength / 1000.0;
+            this.version++; // увеличиваем версию при изменении
         } catch (ArithmeticException e) {
-            // В случае переполнения устанавливаем максимальное значение
             this.volume = Double.MAX_VALUE;
             logger.warn("Volume calculation overflow for profile: {}", this.article);
         }

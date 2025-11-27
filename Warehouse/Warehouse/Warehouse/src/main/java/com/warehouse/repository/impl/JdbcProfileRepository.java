@@ -2,6 +2,7 @@ package com.warehouse.repository.impl;
 
 import com.warehouse.model.Profile;
 import com.warehouse.repository.ProfileRepository;
+import com.warehouse.service.WarehouseException;
 import com.warehouse.util.DatabaseConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +35,7 @@ public class JdbcProfileRepository implements ProfileRepository {
         profile.setQuantity(rs.getInt("quantity"));
         profile.setColor(rs.getString("color"));
         profile.setCellId(rs.getLong("cell_id"));
+        profile.setVersion(rs.getInt("version"));
 
         // ВАЖНОЕ ИСПРАВЛЕНИЕ:
         // Вместо прямого установления объема из БД, мы пересчитываем его
@@ -54,7 +56,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findAll() {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles ORDER BY article, length";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles ORDER BY article, length";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -78,7 +80,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public Optional<Profile> findById(Long id) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE id = ?";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -104,7 +106,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findByCellId(Long cellId) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE cell_id = ? ORDER BY article";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE cell_id = ? ORDER BY article";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -130,7 +132,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findByArticle(String article) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE article = ? ORDER BY length";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE article = ? ORDER BY length";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -157,7 +159,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findByArticleContaining(String articlePart) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE article LIKE ? ORDER BY article, length";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE article LIKE ? ORDER BY article, length";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -184,7 +186,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findByColor(String color) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE color = ? ORDER BY article, length";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE color = ? ORDER BY article, length";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -225,7 +227,8 @@ public class JdbcProfileRepository implements ProfileRepository {
      * Вставка нового профиля в базу данных
      */
     private Profile insert(Profile profile) {
-        String sql = "INSERT INTO profiles (article, length, quantity, volume, color, cell_id) VALUES (?, ?, ?, ?, ?, ?)";
+        // ИСПРАВЛЕННЫЙ SQL с 7 параметрами
+        String sql = "INSERT INTO profiles (article, length, quantity, volume, color, cell_id, version) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -233,7 +236,14 @@ public class JdbcProfileRepository implements ProfileRepository {
             // Убедимся, что объем рассчитан
             profile.calculateVolume();
 
-            addProfileToDatabase(profile, stmt);
+            // ИСПРАВЛЕННЫЙ ВЫЗОВ - теперь 7 параметров
+            stmt.setString(1, profile.getArticle());
+            stmt.setInt(2, profile.getLength());
+            stmt.setInt(3, profile.getQuantity());
+            stmt.setDouble(4, profile.getVolume());
+            stmt.setString(5, profile.getColor());
+            stmt.setLong(6, profile.getCellId());
+            stmt.setInt(7, profile.getVersion()); // ДОБАВЛЯЕМ версию
 
             int affectedRows = stmt.executeUpdate();
             if (affectedRows == 0) {
@@ -266,21 +276,32 @@ public class JdbcProfileRepository implements ProfileRepository {
     }
 
     /**
-     * Обновление существующего профиля
+     * Обновление существующего профиля с проверкой версии
      */
     private Profile update(Profile profile) {
-        String sql = "UPDATE profiles SET article = ?, length = ?, quantity = ?, volume = ?, color = ?, cell_id = ? WHERE id = ?";
+        String sql = "UPDATE profiles SET article = ?, length = ?, quantity = ?, volume = ?, color = ?, cell_id = ?, version = version + 1 " +
+                "WHERE id = ? AND version = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             addProfileToDatabase(profile, stmt);
             stmt.setLong(7, profile.getId());
+            stmt.setInt(8, profile.getVersion()); // Текущая версия для проверки
 
             int affectedRows = stmt.executeUpdate();
             if (affectedRows == 0) {
-                throw new SQLException("Updating profile failed, no rows affected.");
+                // Проверяем, существует ли еще профиль
+                Optional<Profile> existing = findById(profile.getId());
+                if (existing.isEmpty()) {
+                    throw new WarehouseException("Профиль с ID " + profile.getId() + " не найден");
+                } else {
+                    throw new WarehouseException("Конфликт версий при обновлении профиля. Данные были изменены другим пользователем.");
+                }
             }
+
+            // Обновляем версию в объекте
+            profile.setVersion(profile.getVersion() + 1);
 
             logger.info("Updated profile: {} (id: {})", profile.getArticle(), profile.getId());
 
@@ -350,7 +371,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public boolean updateQuantity(Long id, int newQuantity) {
-        // Сначала получаем профиль, чтобы узнать длину для расчета объема
+        // Сначала получаем профиль, чтобы узнать длину и текущую версию
         Optional<Profile> profileOpt = findById(id);
         if (profileOpt.isEmpty()) {
             return false;
@@ -359,7 +380,8 @@ public class JdbcProfileRepository implements ProfileRepository {
         Profile profile = profileOpt.get();
         double newVolume = (profile.getLength() * newQuantity) / 1000.0;
 
-        String sql = "UPDATE profiles SET quantity = ?, volume = ? WHERE id = ?";
+        // Обновляем с проверкой версии
+        String sql = "UPDATE profiles SET quantity = ?, volume = ?, version = version + 1 WHERE id = ? AND version = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -367,6 +389,7 @@ public class JdbcProfileRepository implements ProfileRepository {
             stmt.setInt(1, newQuantity);
             stmt.setDouble(2, newVolume);
             stmt.setLong(3, id);
+            stmt.setInt(4, profile.getVersion()); // Текущая версия
 
             int affectedRows = stmt.executeUpdate();
             boolean updated = affectedRows > 0;
@@ -374,22 +397,24 @@ public class JdbcProfileRepository implements ProfileRepository {
             if (updated) {
                 logger.debug("Updated quantity to {} for profile id: {}", newQuantity, id);
             } else {
-                logger.debug("Profile with id: {} not found for quantity update", id);
+                logger.debug("Profile with id: {} not found for quantity update or version conflict", id);
             }
 
             return updated;
 
         } catch (SQLException e) {
-            logger.error("Error updating quantity for profile id: {} in network database", id, e);
+            logger.error("Error updating quantity for profile id: {}", id, e);
             throw new RuntimeException("Database error while updating quantity", e);
         }
     }
 
     @Override
     public boolean increaseQuantity(Long id, int amount) {
-        // АТОМАРНАЯ операция - безопасна в многопользовательском режиме
-        // Используем формулу: volume = (quantity + amount) * length
-        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0 WHERE id = ?";
+        // АТОМАРНАЯ операция БЕЗ предварительного SELECT версии
+        String sql = "UPDATE profiles SET quantity = quantity + ?, " +
+                "volume = ((quantity + ?) * length) / 1000.0, " +
+                "version = version + 1 " +
+                "WHERE id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -410,7 +435,7 @@ public class JdbcProfileRepository implements ProfileRepository {
             return updated;
 
         } catch (SQLException e) {
-            logger.error("Error increasing quantity for profile id: {} in network database", id, e);
+            logger.error("Error increasing quantity for profile id: {}", id, e);
             throw new RuntimeException("Database error while increasing quantity", e);
         }
     }
@@ -420,13 +445,30 @@ public class JdbcProfileRepository implements ProfileRepository {
         if (connection == null || connection.isClosed()) {
             throw new SQLException("Connection is null or closed");
         }
-        // АТОМАРНАЯ операция в рамках транзакции
-        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0 WHERE id = ?";
+
+        // Сначала получаем текущую версию в рамках транзакции
+        String selectSql = "SELECT version FROM profiles WHERE id = ?";
+        int currentVersion;
+
+        try (PreparedStatement selectStmt = connection.prepareStatement(selectSql)) {
+            selectStmt.setLong(1, id);
+            try (ResultSet rs = selectStmt.executeQuery()) {
+                if (rs.next()) {
+                    currentVersion = rs.getInt("version");
+                } else {
+                    return false; // Профиль не найден
+                }
+            }
+        }
+
+        // АТОМАРНАЯ операция в рамках транзакции с проверкой версии
+        String sql = "UPDATE profiles SET quantity = quantity + ?, volume = ((quantity + ?) * length) / 1000.0, version = version + 1 WHERE id = ? AND version = ?";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, amount);
             stmt.setInt(2, amount);
             stmt.setLong(3, id);
+            stmt.setInt(4, currentVersion);
 
             int affectedRows = stmt.executeUpdate();
             boolean updated = affectedRows > 0;
@@ -434,7 +476,7 @@ public class JdbcProfileRepository implements ProfileRepository {
             if (updated) {
                 logger.debug("Increased quantity by {} for profile id: {} in transaction", amount, id);
             } else {
-                logger.warn("Failed to increase quantitty by {} for profile id: {} in transaction - profile not found",
+                logger.warn("Failed to increase quantity by {} for profile id: {} in transaction - version conflict or profile not found",
                         amount, id);
             }
             return updated;
@@ -443,9 +485,11 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public boolean decreaseQuantity(Long id, int amount) {
-        // АТОМАРНАЯ операция - проверяем, что количество не станет отрицательным
-        // Используем формулу: volume = (quantity - amount) * length
-        String sql = "UPDATE profiles SET quantity = quantity - ?, volume = ((quantity - ?) * length) / 1000.0 WHERE id = ? AND quantity - ? >= 0";
+        // АТОМАРНАЯ операция БЕЗ предварительного SELECT версии
+        String sql = "UPDATE profiles SET quantity = quantity - ?, " +
+                "volume = ((quantity - ?) * length) / 1000.0, " +
+                "version = version + 1 " +
+                "WHERE id = ? AND quantity - ? >= 0";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -467,7 +511,7 @@ public class JdbcProfileRepository implements ProfileRepository {
             return updated;
 
         } catch (SQLException e) {
-            logger.error("Error decreasing quantity for profile id: {} in network database", id, e);
+            logger.error("Error decreasing quantity for profile id: {}", id, e);
             throw new RuntimeException("Database error while decreasing quantity", e);
         }
     }
@@ -510,11 +554,28 @@ public class JdbcProfileRepository implements ProfileRepository {
         if (connection == null || connection.isClosed()) {
             throw new SQLException("Connection is null or closed");
         }
-        String sql = "UPDATE profiles SET cell_id = ? WHERE id = ?";
+
+        // Получаем текущую версию
+        String selectSql = "SELECT version FROM profiles WHERE id = ?";
+        int currentVersion;
+
+        try (PreparedStatement selectStmt = connection.prepareStatement(selectSql)) {
+            selectStmt.setLong(1, id);
+            try (ResultSet rs = selectStmt.executeQuery()) {
+                if (rs.next()) {
+                    currentVersion = rs.getInt("version");
+                } else {
+                    return false; // Профиль не найден
+                }
+            }
+        }
+
+        String sql = "UPDATE profiles SET cell_id = ?, version = version + 1 WHERE id = ? AND version = ?";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, newCellId);
             stmt.setLong(2, id);
+            stmt.setInt(3, currentVersion);
 
             int affectedRows = stmt.executeUpdate();
             boolean moved = affectedRows > 0;
@@ -522,7 +583,7 @@ public class JdbcProfileRepository implements ProfileRepository {
             if (moved) {
                 logger.debug("Moved profile id: {} to cell id: {} in transaction", id, newCellId);
             } else {
-                logger.debug("Profile with id: {} not found for move operation in transaction", id);
+                logger.debug("Profile with id: {} not found for move operation in transaction or version conflict", id);
             }
 
             return moved;
@@ -531,7 +592,7 @@ public class JdbcProfileRepository implements ProfileRepository {
 
     @Override
     public List<Profile> findByLengthBetween(int minLength, int maxLength) {
-        String sql = "SELECT id, article, length, quantity, volume, color, cell_id FROM profiles WHERE length BETWEEN ? AND ? ORDER BY length, article";
+        String sql = "SELECT id, article, length, quantity, volume, color, cell_id, version FROM profiles WHERE length BETWEEN ? AND ? ORDER BY length, article";
         List<Profile> profiles = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -562,8 +623,9 @@ public class JdbcProfileRepository implements ProfileRepository {
         stmt.setString(1, profile.getArticle());
         stmt.setInt(2, profile.getLength());
         stmt.setInt(3, profile.getQuantity());
-        stmt.setDouble(4, profile.getVolume()); // Используем рассчитанный объем
+        stmt.setDouble(4, profile.getVolume());
         stmt.setString(5, profile.getColor());
         stmt.setLong(6, profile.getCellId());
+        // Версия устанавливается отдельно в каждом методе
     }
 }

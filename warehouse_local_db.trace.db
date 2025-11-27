@@ -1,0 +1,45 @@
+2025-11-27 12:43:47 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Столбец "version" не найден
+Column "version" not found [42122-214]
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:502)
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:477)
+	at org.h2.message.DbException.get(DbException.java:223)
+	at org.h2.message.DbException.get(DbException.java:199)
+	at org.h2.jdbc.JdbcResultSet.getColumnIndex(JdbcResultSet.java:3492)
+	at org.h2.jdbc.JdbcResultSet.getInt(JdbcResultSet.java:337)
+	at com.zaxxer.hikari@5.0.1/com.zaxxer.hikari.pool.HikariProxyResultSet.getInt(HikariProxyResultSet.java)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.mapResultSetToProfile(JdbcProfileRepository.java:38)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.findAll(JdbcProfileRepository.java:67)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.service.WarehouseService.getFullInventory(WarehouseService.java:435)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.view.MainViewController.lambda$loadInitialData$5(MainViewController.java:254)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+2025-11-27 12:49:25 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Столбец "version" не найден
+Column "version" not found [42122-214]
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:502)
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:477)
+	at org.h2.message.DbException.get(DbException.java:223)
+	at org.h2.message.DbException.get(DbException.java:199)
+	at org.h2.jdbc.JdbcResultSet.getColumnIndex(JdbcResultSet.java:3492)
+	at org.h2.jdbc.JdbcResultSet.getInt(JdbcResultSet.java:337)
+	at com.zaxxer.hikari@5.0.1/com.zaxxer.hikari.pool.HikariProxyResultSet.getInt(HikariProxyResultSet.java)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.mapResultSetToProfile(JdbcProfileRepository.java:38)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.findAll(JdbcProfileRepository.java:67)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.service.WarehouseService.getFullInventory(WarehouseService.java:435)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.view.MainViewController.lambda$loadInitialData$5(MainViewController.java:254)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+2025-11-27 12:49:36 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Столбец "version" не найден
+Column "version" not found [42122-214]
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:502)
+	at org.h2.message.DbException.getJdbcSQLException(DbException.java:477)
+	at org.h2.message.DbException.get(DbException.java:223)
+	at org.h2.message.DbException.get(DbException.java:199)
+	at org.h2.jdbc.JdbcResultSet.getColumnIndex(JdbcResultSet.java:3492)
+	at org.h2.jdbc.JdbcResultSet.getInt(JdbcResultSet.java:337)
+	at com.zaxxer.hikari@5.0.1/com.zaxxer.hikari.pool.HikariProxyResultSet.getInt(HikariProxyResultSet.java)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.mapResultSetToProfile(JdbcProfileRepository.java:38)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.repository.impl.JdbcProfileRepository.findAll(JdbcProfileRepository.java:67)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.service.WarehouseService.getFullInventory(WarehouseService.java:435)
+	at com.warehouse@1.0-SNAPSHOT/com.warehouse.view.MainViewController.lambda$loadInitialData$5(MainViewController.java:254)
+	at java.base/java.lang.Thread.run(Thread.java:840)

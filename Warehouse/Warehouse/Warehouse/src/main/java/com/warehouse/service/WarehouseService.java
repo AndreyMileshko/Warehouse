@@ -224,12 +224,24 @@ public class WarehouseService {
             throw new WarehouseException("Количество для списания должно быть положительным");
         }
 
-        // АТОМАРНОЕ УМЕНЬШЕНИЕ КОЛИЧЕСТВА С ПРОВЕРКОЙ
+        // ПРОСТО ВЫЗЫВАЕМ АТОМАРНЫЙ МЕТОД БЕЗ ПОВТОРНЫХ ПОПЫТОК
         boolean updated = profileRepository.decreaseQuantity(profileId, quantityToRemove);
 
         if (!updated) {
+            // Проверяем причину неудачи
+            Profile currentProfile = profileRepository.findById(profileId)
+                    .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+
+            if (currentProfile.getQuantity() < quantityToRemove) {
+                throw new WarehouseException(
+                        "Недостаточно профилей для выдачи. Доступно: " +
+                                currentProfile.getQuantity() + ", запрошено: " + quantityToRemove
+                );
+            }
+
+            // Если количество достаточно, значит конфликт версий
             throw new WarehouseException(
-                    "Не удалось выполнить списание. Возможно, недостаточно количества или профиль не найден"
+                    "Не удалось выполнить списание. Данные были изменены другим пользователем. Попробуйте еще раз."
             );
         }
 
@@ -244,7 +256,6 @@ public class WarehouseService {
             boolean deleted = profileRepository.deleteById(profileId);
             if (!deleted) {
                 logger.warn("Failed to delete profile with zero quantity: {}", profileId);
-                // Не бросаем исключение - профиль уже пустой, это не критично
             }
             return null;
         }
