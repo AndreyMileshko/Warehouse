@@ -9,12 +9,13 @@ import com.warehouse.view.dialogs.AddProfileDialog;
 import com.warehouse.view.dialogs.RemoveProfileDialog;
 import com.warehouse.view.dialogs.MoveProfileDialog;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Контроллер для главного окна приложения.
@@ -32,31 +34,33 @@ public class MainViewController {
 
     // === ПОЛЯ КЛАССА ===
     private final WarehouseService warehouseService;
-    private final ObservableList<Profile> profilesData;
     private final Map<Long, String> cellNameCache = new ConcurrentHashMap<>();
     private Stage primaryStage;
     private List<StorageCell> storageCells;
+
+    // === НОВЫЕ ПОЛЯ ДЛЯ ВЫБОРА ===
+    private final ObservableList<ProfileWrapper> wrappedProfilesData = FXCollections.observableArrayList();
+    private final Map<Long, ProfileWrapper> profileWrapperMap = new ConcurrentHashMap<>();
 
     // === FXML ЭЛЕМЕНТЫ ===
     @FXML private Label statusLabel;
     @FXML private Label statsLabel;
     @FXML private Label tableStatusLabel;
     @FXML private TextField searchField;
-    @FXML private TableView<Profile> profilesTable;
-    @FXML private TableColumn<Profile, Long> idColumn;
-    @FXML private TableColumn<Profile, String> articleColumn;
-    @FXML private TableColumn<Profile, Integer> lengthColumn;
-    @FXML private TableColumn<Profile, Integer> quantityColumn;
-    @FXML private TableColumn<Profile, Double> volumeColumn;
-    @FXML private TableColumn<Profile, String> colorColumn;
-    @FXML private TableColumn<Profile, String> cellColumn;
-    @FXML private TableColumn<Profile, Void> actionsColumn;
+    @FXML private TableView<ProfileWrapper> profilesTable;
+    @FXML private TableColumn<ProfileWrapper, Boolean> selectColumn;
+    @FXML private TableColumn<ProfileWrapper, String> articleColumn;
+    @FXML private TableColumn<ProfileWrapper, Integer> lengthColumn;
+    @FXML private TableColumn<ProfileWrapper, Integer> quantityColumn;
+    @FXML private TableColumn<ProfileWrapper, Double> volumeColumn;
+    @FXML private TableColumn<ProfileWrapper, String> colorColumn;
+    @FXML private TableColumn<ProfileWrapper, String> cellColumn;
+    @FXML private TableColumn<ProfileWrapper, Void> actionsColumn;
 
     // === КОНСТРУКТОР И ИНИЦИАЛИЗАЦИЯ ===
 
     public MainViewController() {
         this.warehouseService = ServiceFactory.getWarehouseService();
-        this.profilesData = FXCollections.observableArrayList();
         logger.info("MainViewController initialized");
     }
 
@@ -72,23 +76,78 @@ public class MainViewController {
         setupTableListeners();
     }
 
+    // === КЛАСС-ОБЕРТКА ДЛЯ ПРОФИЛЕЙ С ЧЕКБОКСОМ ===
+
+    /**
+     * Класс-обертка для отображения профиля с чекбоксом
+     */
+    private static class ProfileWrapper {
+        private final Profile profile;
+        private final BooleanProperty selected;
+
+        public ProfileWrapper(Profile profile) {
+            this.profile = profile;
+            this.selected = new SimpleBooleanProperty(false);
+        }
+
+        public Profile getProfile() { return profile; }
+        public boolean isSelected() { return selected.get(); }
+        public void setSelected(boolean selected) { this.selected.set(selected); }
+        public BooleanProperty selectedProperty() { return selected; }
+    }
+
     // === НАСТРОЙКА UI КОМПОНЕНТОВ ===
 
     private void setupTableColumns() {
+        setupSelectColumn(); // НОВАЯ КОЛОНКА С ЧЕКБОКСАМИ
         setupDataColumns();
         setupActionsColumn();
-        profilesTable.setItems(profilesData);
+        profilesTable.setItems(wrappedProfilesData);
+    }
+
+    /**
+     * Настройка колонки с чекбоксами для выбора
+     */
+    private void setupSelectColumn() {
+        selectColumn.setCellValueFactory(cellData -> cellData.getValue().selectedProperty());
+        selectColumn.setCellFactory(column -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(event -> {
+                    ProfileWrapper wrapper = getTableRow().getItem();
+                    if (wrapper != null) {
+                        wrapper.setSelected(checkBox.isSelected());
+                        updateMenuButtonsState();
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean selected, boolean empty) {
+                super.updateItem(selected, empty);
+                if (empty || getTableRow().getItem() == null) {
+                    setGraphic(null);
+                } else {
+                    ProfileWrapper wrapper = getTableRow().getItem();
+                    checkBox.setSelected(wrapper.isSelected());
+                    setGraphic(checkBox);
+                }
+            }
+        });
+
+        // Центрируем чекбоксы
+        selectColumn.setStyle("-fx-alignment: CENTER;");
     }
 
     private void setupDataColumns() {
-        idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-        articleColumn.setCellValueFactory(new PropertyValueFactory<>("article"));
-        lengthColumn.setCellValueFactory(new PropertyValueFactory<>("length"));
-        quantityColumn.setCellValueFactory(new PropertyValueFactory<>("quantity"));
-        volumeColumn.setCellValueFactory(new PropertyValueFactory<>("volume"));
-        colorColumn.setCellValueFactory(new PropertyValueFactory<>("color"));
+        articleColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getProfile().getArticle()));
+        lengthColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getProfile().getLength()));
+        quantityColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getProfile().getQuantity()));
+        volumeColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getProfile().getVolume()));
+        colorColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getProfile().getColor()));
         cellColumn.setCellValueFactory(cellData -> {
-            Long cellId = cellData.getValue().getCellId();
+            Long cellId = cellData.getValue().getProfile().getCellId();
             return new SimpleObjectProperty<>(findCellNameById(cellId));
         });
     }
@@ -106,8 +165,8 @@ public class MainViewController {
                 moveButton.getStyleClass().add("table-button");
                 removeButton.getStyleClass().add("table-button");
 
-                moveButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()), "move"));
-                removeButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()), "remove"));
+                moveButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()).getProfile(), "move"));
+                removeButton.setOnAction(event -> handleProfileAction(getTableView().getItems().get(getIndex()).getProfile(), "remove"));
             }
 
             @Override
@@ -116,7 +175,6 @@ public class MainViewController {
                 if (empty) {
                     setGraphic(null);
                 } else {
-                    // ТОЛЬКО ДВЕ КНОПКИ: Выдать и Переместить
                     HBox buttons = new HBox(5, removeButton, moveButton);
                     buttons.setAlignment(javafx.geometry.Pos.CENTER);
                     setGraphic(buttons);
@@ -129,9 +187,9 @@ public class MainViewController {
         profilesTable.getSelectionModel().selectedItemProperty().addListener(
                 (obs, oldSelection, newSelection) -> {
                     if (newSelection != null) {
-                        tableStatusLabel.setText("Выбран профиль: " + newSelection.getArticle());
+                        tableStatusLabel.setText("Выбран профиль: " + newSelection.getProfile().getArticle());
                     } else {
-                        tableStatusLabel.setText("Загружено профилей: " + profilesData.size());
+                        updateTableStatusLabel();
                     }
                 }
         );
@@ -160,22 +218,30 @@ public class MainViewController {
     @FXML
     private void handleRemoveProfile() {
         logger.debug("Remove profile action triggered");
-        Profile selected = getSelectedProfile();
-        if (selected != null) {
-            showRemoveProfileDialog(selected);
-        } else {
+        List<Profile> selectedProfiles = getSelectedProfiles();
+        if (selectedProfiles.isEmpty()) {
             showNoProfileSelectedWarning("выдачи");
+        } else if (selectedProfiles.size() == 1) {
+            // Одиночная операция
+            showRemoveProfileDialog(selectedProfiles.get(0));
+        } else {
+            // Множественная операция - будет реализована позже
+            showInfo("Массовая выдача", "Массовая выдача будет реализована в следующем обновлении");
         }
     }
 
     @FXML
     private void handleMoveProfile() {
         logger.debug("Move profile action triggered");
-        Profile selected = getSelectedProfile();
-        if (selected != null) {
-            showMoveProfileDialog(selected);
-        } else {
+        List<Profile> selectedProfiles = getSelectedProfiles();
+        if (selectedProfiles.isEmpty()) {
             showNoProfileSelectedWarning("перемещения");
+        } else if (selectedProfiles.size() == 1) {
+            // Одиночная операция
+            showMoveProfileDialog(selectedProfiles.get(0));
+        } else {
+            // Множественная операция - будет реализована позже
+            showInfo("Массовое перемещение", "Массовое перемещение будет реализовано в следующем обновлении");
         }
     }
 
@@ -216,7 +282,8 @@ public class MainViewController {
     // === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ДЛЯ UI ===
 
     private Profile getSelectedProfile() {
-        return profilesTable.getSelectionModel().getSelectedItem();
+        ProfileWrapper wrapper = profilesTable.getSelectionModel().getSelectedItem();
+        return wrapper != null ? wrapper.getProfile() : null;
     }
 
     private void showNoProfileSelectedWarning(String action) {
@@ -247,7 +314,7 @@ public class MainViewController {
                     setupTableSorting();
                     updateStatistics();
                     updateStatus("Данные загружены успешно", "success");
-                    tableStatusLabel.setText("Загружено профилей: " + profiles.size());
+                    updateTableStatusLabel();
                 });
 
                 logger.info("Initial data loaded: {} profiles, {} cells", profiles.size(), storageCells.size());
@@ -279,6 +346,15 @@ public class MainViewController {
         }
     }
 
+    private void updateTableStatusLabel() {
+        int selectedCount = getSelectedProfiles().size();
+        if (selectedCount > 0) {
+            tableStatusLabel.setText("Загружено профилей: " + wrappedProfilesData.size() + " | Выбрано: " + selectedCount);
+        } else {
+            tableStatusLabel.setText("Загружено профилей: " + wrappedProfilesData.size());
+        }
+    }
+
     private void performSearch(String searchText) {
         updateStatus("Поиск...", "warning");
 
@@ -300,6 +376,71 @@ public class MainViewController {
                 });
             }
         }).start();
+    }
+
+    // === МЕТОДЫ ДЛЯ РАБОТЫ С ВЫБРАННЫМИ ПРОФИЛЯМИ ===
+
+    /**
+     * Получение списка выбранных профилей
+     */
+    private List<Profile> getSelectedProfiles() {
+        return wrappedProfilesData.stream()
+                .filter(ProfileWrapper::isSelected)
+                .map(ProfileWrapper::getProfile)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Обновление состояния кнопок меню в зависимости от выбора
+     */
+    private void updateMenuButtonsState() {
+        List<Profile> selectedProfiles = getSelectedProfiles();
+        updateTableStatusLabel();
+        logger.debug("Selected profiles: {}", selectedProfiles.size());
+    }
+
+    // === ПОТОКОБЕЗОПАСНЫЕ ОПЕРАЦИИ ===
+
+    private void safeUpdateProfilesList(List<Profile> newProfiles) {
+        if (Platform.isFxApplicationThread()) {
+            synchronized (wrappedProfilesData) {
+                updateWrappedProfiles(newProfiles);
+            }
+        } else {
+            Platform.runLater(() -> {
+                synchronized (wrappedProfilesData) {
+                    updateWrappedProfiles(newProfiles);
+                }
+            });
+        }
+    }
+
+    /**
+     * Обновление обернутых профилей с сохранением состояния выбора
+     */
+    private void updateWrappedProfiles(List<Profile> newProfiles) {
+        // Сохраняем текущее состояние выбора
+        Map<Long, Boolean> selectionState = new ConcurrentHashMap<>();
+        for (ProfileWrapper wrapper : wrappedProfilesData) {
+            selectionState.put(wrapper.getProfile().getId(), wrapper.isSelected());
+        }
+
+        // Очищаем и обновляем данные
+        wrappedProfilesData.clear();
+        profileWrapperMap.clear();
+
+        for (Profile profile : newProfiles) {
+            ProfileWrapper wrapper = new ProfileWrapper(profile);
+            // Восстанавливаем состояние выбора если профиль уже был выбран
+            Boolean wasSelected = selectionState.get(profile.getId());
+            if (wasSelected != null) {
+                wrapper.setSelected(wasSelected);
+            }
+            wrappedProfilesData.add(wrapper);
+            profileWrapperMap.put(profile.getId(), wrapper);
+        }
+
+        updateMenuButtonsState();
     }
 
     // === ОПЕРАЦИИ С ЯЧЕЙКАМИ ===
@@ -329,7 +470,7 @@ public class MainViewController {
 
     private void setupDialogButtons(DialogPane dialogPane) {
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
-        okButton.setText("Ок");
+        okButton.setText("ОК");
         Button cancelButton = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
         cancelButton.setText("Отмена");
     }
@@ -445,7 +586,14 @@ public class MainViewController {
 
     private void showRemoveProfileDialog(Profile profile) {
         try {
-            RemoveProfileDialog dialog = new RemoveProfileDialog(profile);
+            // ПОЛУЧАЕМ АКТУАЛЬНЫЙ ПРОФИЛЬ ИЗ ТАБЛИЦЫ
+            Profile currentProfile = getCurrentProfile(profile.getId());
+            if (currentProfile == null) {
+                showError("Ошибка", "Профиль не найден в таблице");
+                return;
+            }
+
+            RemoveProfileDialog dialog = new RemoveProfileDialog(currentProfile);
             boolean result = dialog.showDialog(primaryStage);
 
             if (result) {
@@ -454,17 +602,17 @@ public class MainViewController {
                 // ВЫПОЛНЯЕМ ОПЕРАЦИЮ ВЫДАЧИ
                 new Thread(() -> {
                     try {
-                        Profile updatedProfile = warehouseService.removeProfile(profile.getId(), quantityToRemove);
+                        Profile updatedProfile = warehouseService.removeProfile(currentProfile.getId(), quantityToRemove);
 
                         Platform.runLater(() -> {
                             if (updatedProfile != null) {
                                 // Обновляем данные в таблице
                                 loadInitialData();
-                                showInfo("Успех", "Выдано " + quantityToRemove + " шт профиля '" + profile.getArticle() + "'");
+                                showInfo("Успех", "Выдано " + quantityToRemove + " шт профиля '" + currentProfile.getArticle() + "'");
                             } else {
                                 // Профиль полностью выдан и удален
                                 loadInitialData();
-                                showInfo("Успех", "Профиль '" + profile.getArticle() + "' полностью выдан");
+                                showInfo("Успех", "Профиль '" + currentProfile.getArticle() + "' полностью выдан");
                             }
                             updateStatus("Профиль выдан", "success");
                         });
@@ -484,9 +632,24 @@ public class MainViewController {
         }
     }
 
+    /**
+     * Получает актуальный профиль из таблицы по ID
+     */
+    private Profile getCurrentProfile(Long profileId) {
+        ProfileWrapper wrapper = profileWrapperMap.get(profileId);
+        return wrapper != null ? wrapper.getProfile() : null;
+    }
+
     private void showMoveProfileDialog(Profile profile) {
         try {
-            MoveProfileDialog dialog = new MoveProfileDialog(profile);
+            // ПОЛУЧАЕМ АКТУАЛЬНЫЙ ПРОФИЛЬ ИЗ ТАБЛИЦЫ
+            Profile currentProfile = getCurrentProfile(profile.getId());
+            if (currentProfile == null) {
+                showError("Ошибка", "Профиль не найден в таблице");
+                return;
+            }
+
+            MoveProfileDialog dialog = new MoveProfileDialog(currentProfile);
             boolean result = dialog.showDialog(primaryStage);
 
             if (result) {
@@ -508,120 +671,6 @@ public class MainViewController {
                         "Объем: " + profile.getVolume() + "\n" +
                         "Цвет: " + profile.getColor() + "\n" +
                         "Ячейка: " + findCellNameById(profile.getCellId()));
-    }
-
-    // === ОПЕРАЦИИ С ПРОФИЛЯМИ ===
-
-    private void confirmProfileDeletion(Profile profile) {
-        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-        confirmation.setTitle("Подтверждение удаления");
-        confirmation.setHeaderText("Удаление профиля");
-        confirmation.setContentText(buildProfileDeletionMessage(profile));
-
-        confirmation.showAndWait().ifPresent(result -> {
-            if (result == ButtonType.OK) {
-                deleteProfile(profile);
-            }
-        });
-    }
-
-    private String buildProfileDeletionMessage(Profile profile) {
-        return "Вы уверены, что хотите УДАЛИТЬ профиль:\n" +
-                "Артикул: " + profile.getArticle() + "\n" +
-                "Количество: " + profile.getQuantity() + " шт\n\n" +
-                "Это действие нельзя отменить!";
-    }
-
-    /**
-     * Удаление профиля из БД (полное списание)
-     */
-    private void deleteProfile(Profile profile) {
-        new Thread(() -> {
-            try {
-                // ПРАВИЛЬНО: полное удаление профиля
-                warehouseService.deleteProfile(profile.getId());
-
-                Platform.runLater(() -> {
-                    loadInitialData(); // Полная перезагрузка данных
-                    showInfo("Успех", "Профиль '" + profile.getArticle() + "' удален");
-                    updateStatus("Профиль удален", "success");
-                });
-
-            } catch (Exception e) {
-                logger.error("Error deleting profile", e);
-                Platform.runLater(() -> {
-                    showError("Ошибка удаления", e.getMessage());
-                    updateStatus("Ошибка удаления", "error");
-                });
-            }
-        }).start();
-    }
-
-    // === ПОТОКОБЕЗОПАСНЫЕ ОПЕРАЦИИ ===
-
-    private void safeUpdateProfilesList(List<Profile> newProfiles) {
-        if (Platform.isFxApplicationThread()) {
-            synchronized (profilesData) {
-                profilesData.setAll(newProfiles);
-            }
-        } else {
-            Platform.runLater(() -> {
-                synchronized (profilesData) {
-                    profilesData.setAll(newProfiles);
-                }
-            });
-        }
-    }
-
-    private void safeUpdateProfile(Profile oldProfile, Profile newProfile) {
-        if (oldProfile == null || newProfile == null) return;
-
-        Runnable updateTask = () -> {
-            synchronized (profilesData) {
-                int index = profilesData.indexOf(oldProfile);
-                if (index >= 0) {
-                    profilesData.set(index, newProfile);
-                }
-            }
-        };
-
-        if (Platform.isFxApplicationThread()) {
-            updateTask.run();
-        } else {
-            Platform.runLater(updateTask);
-        }
-    }
-
-    private void safeRemoveProfile(Profile profile) {
-        if (profile == null) return;
-
-        Runnable removeTask = () -> {
-            synchronized (profilesData) {
-                profilesData.remove(profile);
-            }
-        };
-
-        if (Platform.isFxApplicationThread()) {
-            removeTask.run();
-        } else {
-            Platform.runLater(removeTask);
-        }
-    }
-
-    private void safeAddProfile(Profile profile) {
-        if (profile == null) return;
-
-        Runnable addTask = () -> {
-            synchronized (profilesData) {
-                profilesData.add(profile);
-            }
-        };
-
-        if (Platform.isFxApplicationThread()) {
-            addTask.run();
-        } else {
-            Platform.runLater(addTask);
-        }
     }
 
     // === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ===
