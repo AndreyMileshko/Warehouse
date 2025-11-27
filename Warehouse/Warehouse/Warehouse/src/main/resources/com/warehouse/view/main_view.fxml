@@ -48,6 +48,8 @@
     <HBox spacing="10" alignment="CENTER">
         <Button text="➕ Создать ячейку" onAction="#handleCreateCell"
                 style="-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        <Button text="🗑️ Удалить ячейку" onAction="#handleDeleteCell"
+                style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;"/>
         <Button text="📥 Добавить профиль" onAction="#handleAddProfile"
                 style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;"/>
         <Button text="📤 Выдать профиль" onAction="#handleRemoveProfile"

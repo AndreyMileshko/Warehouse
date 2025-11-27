@@ -25,7 +25,7 @@ public class RemoveProfileDialog {
     private boolean confirmed = false;
     private final Profile profile;
 
-    // FXML ЭЛЕМЕНТЫ - убираем private для устранения предупреждений
+    // FXML ЭЛЕМЕНТЫ
     @FXML
     Label profileInfoLabel;
     @FXML
@@ -140,16 +140,15 @@ public class RemoveProfileDialog {
     private void handleRemove() {
         if (validateInput()) {
             try {
+                // УСТАНАВЛИВАЕМ quantityToRemove ПЕРЕД закрытием диалога
                 quantityToRemove = Integer.parseInt(quantityField.getText());
 
-                // ВЫПОЛНЕНИЕ ОПЕРАЦИИ
-                warehouseService.removeProfile(profile.getId(), quantityToRemove);
-
+                logger.debug("Setting quantityToRemove to: {}", quantityToRemove);
                 confirmed = true;
                 dialogStage.close();
 
             } catch (Exception e) {
-                logger.error("Error removing profile", e);
+                logger.error("Error in remove dialog", e);
                 statusLabel.setText("Ошибка: " + e.getMessage());
                 statusLabel.setStyle("-fx-text-fill: red;");
             }
@@ -170,7 +169,10 @@ public class RemoveProfileDialog {
      */
     @FXML
     private void handleRemoveAll() {
+        // УСТАНАВЛИВАЕМ ВСЕ ДОСТУПНОЕ КОЛИЧЕСТВО
         quantityField.setText(String.valueOf(profile.getQuantity()));
+
+        // ТЕПЕРЬ ВЫЗЫВАЕМ handleRemove() чтобы установить quantityToRemove
         handleRemove();
     }
 

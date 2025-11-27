@@ -13,9 +13,4 @@ module com.warehouse {
 
         exports com.warehouse;
         exports com.warehouse.view;
-
-        // УДАЛЯЕМ лишние opens директивы для SLF4J
-        // opens com.warehouse.repository to org.slf4j; - УДАЛИТЬ
-        // opens com.warehouse.service to org.slf4j; - УДАЛИТЬ
-        // opens com.warehouse.util to org.slf4j; - УДАЛИТЬ
-        }
+}

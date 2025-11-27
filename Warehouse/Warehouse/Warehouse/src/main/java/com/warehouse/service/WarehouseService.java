@@ -220,32 +220,34 @@ public class WarehouseService {
     public Profile removeProfile(Long profileId, int quantityToRemove) {
         logger.info("Removing {} pieces from profile id: {}", quantityToRemove, profileId);
 
-        // ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
         if (quantityToRemove <= 0) {
             throw new WarehouseException("Количество для списания должно быть положительным");
         }
 
-        // ПОЛУЧЕНИЕ ПРОФИЛЯ
-        Profile profile = profileRepository.findById(profileId)
-                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+        // АТОМАРНОЕ УМЕНЬШЕНИЕ КОЛИЧЕСТВА С ПРОВЕРКОЙ
+        boolean updated = profileRepository.decreaseQuantity(profileId, quantityToRemove);
 
-        // ПРОВЕРКА ДОСТАТОЧНОСТИ КОЛИЧЕСТВА
-        if (profile.getQuantity() < quantityToRemove) {
+        if (!updated) {
             throw new WarehouseException(
-                    "Недостаточно профилей для списания. " +
-                            "Запрошено: " + quantityToRemove + ", доступно: " + profile.getQuantity()
+                    "Не удалось выполнить списание. Возможно, недостаточно количества или профиль не найден"
             );
         }
 
-        // АТОМАРНОЕ УМЕНЬШЕНИЕ КОЛИЧЕСТВА
-        boolean updated = profileRepository.decreaseQuantity(profileId, quantityToRemove);
-        if (!updated) {
-            throw new WarehouseException("Не удалось выполнить списание профилей");
-        }
+        // ПОЛУЧАЕМ ОБНОВЛЕННЫЙ ПРОФИЛЬ
+        Profile profile = profileRepository.findById(profileId)
+                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден после списания"));
 
-        // ОБНОВЛЯЕМ ДАННЫЕ ПРОФИЛЯ ДЛЯ ВОЗВРАТА
-        profile.setQuantity(profile.getQuantity() - quantityToRemove);
-        profile.calculateVolume(); // ПЕРЕСЧИТЫВАЕМ ОБЪЕМ
+        // ПРОВЕРЯЕМ, НУЖНО ЛИ УДАЛЯТЬ ПРОФИЛЬ (количество = 0)
+        if (profile.getQuantity() == 0) {
+            logger.info("Profile quantity reached 0, deleting profile: {} (id: {})",
+                    profile.getArticle(), profileId);
+            boolean deleted = profileRepository.deleteById(profileId);
+            if (!deleted) {
+                logger.warn("Failed to delete profile with zero quantity: {}", profileId);
+                // Не бросаем исключение - профиль уже пустой, это не критично
+            }
+            return null;
+        }
 
         logger.info("Successfully removed {} pieces from profile: {}. Remaining: {}",
                 quantityToRemove, profile.getArticle(), profile.getQuantity());

@@ -108,27 +108,6 @@ public class DatabaseConnection {
             cell_id BIGINT NOT NULL,
             FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
         )
-        """,
-                """
-        -- Вставляем тестовые ячейки только если их нет
-        INSERT INTO storage_cells (name, description)
-        SELECT 'А-01', 'Сектор А, ряд 1, верхняя полка'
-        WHERE NOT EXISTS (SELECT 1 FROM storage_cells WHERE name = 'А-01')
-        """,
-                """
-        INSERT INTO storage_cells (name, description)
-        SELECT 'А-02', 'Сектор А, ряд 1, нижняя полка'
-        WHERE NOT EXISTS (SELECT 1 FROM storage_cells WHERE name = 'А-02')
-        """,
-                """
-        INSERT INTO storage_cells (name, description)
-        SELECT 'Б-01', 'Сектор Б, ряд 1, проходная зона'
-        WHERE NOT EXISTS (SELECT 1 FROM storage_cells WHERE name = 'Б-01')
-        """,
-                """
-        INSERT INTO storage_cells (name, description)
-        SELECT 'В-01', 'Сектор В, ряд 1, ближний к выходу'
-        WHERE NOT EXISTS (SELECT 1 FROM storage_cells WHERE name = 'В-01')
         """
         };
 
@@ -137,21 +116,19 @@ public class DatabaseConnection {
 
             logger.info("Initializing database schema...");
 
-            // Выполняем все CREATE и INSERT запросы
+            // Выполняем только CREATE запросы
             for (String query : createTableQueries) {
                 try {
                     statement.execute(query);
                     logger.debug("Executed SQL: {}",
                             query.substring(0, Math.min(50, query.length())) + "...");
                 } catch (SQLException e) {
-                    // Игнорируем ошибки "таблица уже существует" и "дубликат ключа"
-                    if (!e.getMessage().contains("already exists") &&
-                            !e.getMessage().contains("unique constraint") &&
-                            !e.getMessage().contains("Unique index")) {
+                    // Игнорируем ошибки "таблица уже существует"
+                    if (!e.getMessage().contains("already exists")) {
                         logger.error("SQL execution failed: {}", query, e);
                         throw e;
                     } else {
-                        logger.debug("Table or record already exists, continuing...");
+                        logger.debug("Table already exists, continuing...");
                     }
                 }
             }
@@ -297,14 +274,7 @@ public class DatabaseConnection {
                 cell_id BIGINT NOT NULL,
                 FOREIGN KEY (cell_id) REFERENCES storage_cells(id) ON DELETE RESTRICT
             )
-            """,
-                """
-            INSERT INTO storage_cells (id, name, description) VALUES\s
-                (1, 'А-01', 'Сектор А, ряд 1, верхняя полка'),
-                (2, 'А-02', 'Сектор А, ряд 1, нижняя полка'),
-                (3, 'Б-01', 'Сектор Б, ряд 1, проходная зона'),
-                (4, 'В-01', 'Сектор В, ряд 1, ближний к выходу')
-           \s"""
+            """
         };
 
         try (Connection conn = dataSource.getConnection();
