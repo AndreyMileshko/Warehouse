@@ -4,6 +4,7 @@ import com.warehouse.model.Profile;
 import com.warehouse.model.StorageCell;
 import com.warehouse.repository.ProfileRepository;
 import com.warehouse.repository.StorageCellRepository;
+import com.warehouse.util.DatabaseConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,6 +12,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Основной сервис для управления складскими операциями.
@@ -393,6 +396,101 @@ public class WarehouseService {
         }
 
         return deleted;
+    }
+
+    /**
+     * Массовая выдача профилей в рамках одной транзакции
+     */
+    public BulkOperationResult bulkRemoveProfiles(ConcurrentHashMap<Long, Integer> profileQuantities) {
+        logger.info("Bulk remove operation for {} profiles", profileQuantities.size());
+
+        int successCount = 0;
+        int errorCount = 0;
+        List<String> errors = new CopyOnWriteArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                ConcurrentHashMap<Long, Integer> quantities = new ConcurrentHashMap<>(profileQuantities);
+
+                for (ConcurrentHashMap.Entry<Long, Integer> entry : quantities.entrySet()) {
+                    Long profileId = entry.getKey();
+                    Integer quantity = entry.getValue();
+
+                    try {
+                        boolean updated = profileRepository.decreaseQuantity(profileId, quantity);
+
+                        if (updated) {
+                            successCount++;
+                            logger.debug("Successfully removed {} pieces from profile id: {}", quantity, profileId);
+
+                            // ПРОВЕРЯЕМ И УДАЛЯЕМ ПРОФИЛИ С КОЛИЧЕСТВОМ 0
+                            Profile currentProfile = profileRepository.findById(profileId).orElse(null);
+                            if (currentProfile != null && currentProfile.getQuantity() == 0) {
+                                logger.info("Profile quantity reached 0, deleting profile: {} (id: {})",
+                                        currentProfile.getArticle(), profileId);
+                                profileRepository.deleteById(profileId);
+                            }
+                        } else {
+                            Profile currentProfile = profileRepository.findById(profileId)
+                                    .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+
+                            if (currentProfile.getQuantity() < quantity) {
+                                errors.add("Профиль " + currentProfile.getArticle() + ": недостаточно количества (доступно: " + currentProfile.getQuantity() + ")");
+                                errorCount++;
+                            } else {
+                                errors.add("Профиль " + currentProfile.getArticle() + ": конфликт версий");
+                                errorCount++;
+                            }
+                        }
+
+                    } catch (Exception e) {
+                        errorCount++;
+                        errors.add("Профиль ID " + profileId + ": " + e.getMessage());
+                        logger.error("Error removing profile {} in bulk operation", profileId, e);
+                    }
+                }
+
+                if (errorCount > 0) {
+                    conn.rollback();
+                    logger.warn("Bulk operation rolled back due to {} errors", errorCount);
+                } else {
+                    conn.commit();
+                    logger.info("Bulk operation committed successfully: {} profiles", successCount);
+                }
+
+            } catch (SQLException e) {
+                conn.rollback();
+                throw new WarehouseException("Ошибка транзакции при массовой выдаче", e);
+            }
+
+        } catch (SQLException e) {
+            throw new WarehouseException("Ошибка базы данных при массовой выдаче", e);
+        }
+
+        return new BulkOperationResult(successCount, errorCount, errors);
+    }
+
+    /**
+     * Результат массовой операции
+     */
+    public static class BulkOperationResult {
+        private final int successCount;
+        private final int errorCount;
+        private final List<String> errors;
+
+        public BulkOperationResult(int successCount, int errorCount, List<String> errors) {
+            this.successCount = successCount;
+            this.errorCount = errorCount;
+            this.errors = errors;
+        }
+
+        // Геттеры
+        public int getSuccessCount() { return successCount; }
+        public int getErrorCount() { return errorCount; }
+        public List<String> getErrors() { return errors; }
+        public boolean isCompleteSuccess() { return errorCount == 0; }
     }
 
     // ==================== ПОИСК И ОТЧЕТЫ ====================

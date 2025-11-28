@@ -6,6 +6,7 @@ import com.warehouse.service.ServiceFactory;
 import com.warehouse.service.WarehouseService;
 import com.warehouse.service.WarehouseStatistics;
 import com.warehouse.view.dialogs.AddProfileDialog;
+import com.warehouse.view.dialogs.BulkRemoveProfileDialog;
 import com.warehouse.view.dialogs.RemoveProfileDialog;
 import com.warehouse.view.dialogs.MoveProfileDialog;
 import javafx.application.Platform;
@@ -223,10 +224,15 @@ public class MainViewController {
             showNoProfileSelectedWarning("выдачи");
         } else if (selectedProfiles.size() == 1) {
             // Одиночная операция
-            showRemoveProfileDialog(selectedProfiles.get(0));
+            Profile currentProfile = getCurrentProfile(selectedProfiles.get(0).getId());
+            if (currentProfile != null) {
+                showRemoveProfileDialog(currentProfile);
+            } else {
+                showError("Ошибка", "Выбранный профиль не найден");
+            }
         } else {
-            // Множественная операция - будет реализована позже
-            showInfo("Массовая выдача", "Массовая выдача будет реализована в следующем обновлении");
+            // Множественная операция
+            showBulkRemoveProfileDialog(selectedProfiles);
         }
     }
 
@@ -397,6 +403,51 @@ public class MainViewController {
         List<Profile> selectedProfiles = getSelectedProfiles();
         updateTableStatusLabel();
         logger.debug("Selected profiles: {}", selectedProfiles.size());
+    }
+
+    /**
+     * Выполняет массовую операцию выдачи с транзакционной безопасностью
+     */
+    private void performBulkRemoveOperation(ConcurrentHashMap<Long, Integer> profileQuantities) {
+        updateStatus("Массовая выдача...", "warning");
+
+        new Thread(() -> {
+            try {
+                // Выполняем транзакционную операцию с переданными количествами
+                WarehouseService.BulkOperationResult result =
+                        warehouseService.bulkRemoveProfiles(profileQuantities);
+
+                Platform.runLater(() -> {
+                    loadInitialData(); // Обновляем данные
+
+                    if (result.isCompleteSuccess()) {
+                        showInfo("Успех", "Успешно выдано " + result.getSuccessCount() + " профилей");
+                        updateStatus("Массовая выдача завершена", "success");
+                    } else {
+                        StringBuilder message = new StringBuilder();
+                        message.append("Выдано профилей: ").append(result.getSuccessCount())
+                                .append("\nОшибок: ").append(result.getErrorCount());
+
+                        if (!result.getErrors().isEmpty()) {
+                            message.append("\n\nОшибки:\n");
+                            for (String error : result.getErrors()) {
+                                message.append("• ").append(error).append("\n");
+                            }
+                        }
+
+                        showWarning("Частичный успех", message.toString());
+                        updateStatus("Массовая выдача завершена с ошибками", "warning");
+                    }
+                });
+
+            } catch (Exception e) {
+                logger.error("Error in bulk remove operation", e);
+                Platform.runLater(() -> {
+                    showError("Ошибка массовой выдачи", e.getMessage());
+                    updateStatus("Ошибка массовой выдачи", "error");
+                });
+            }
+        }).start();
     }
 
     // === ПОТОКОБЕЗОПАСНЫЕ ОПЕРАЦИИ ===
@@ -671,6 +722,33 @@ public class MainViewController {
                         "Объем: " + profile.getVolume() + "\n" +
                         "Цвет: " + profile.getColor() + "\n" +
                         "Ячейка: " + findCellNameById(profile.getCellId()));
+    }
+
+    /**
+     * Показывает диалог массовой выдачи профилей
+     */
+    private void showBulkRemoveProfileDialog(List<Profile> selectedProfiles) {
+        try {
+            BulkRemoveProfileDialog dialog = new BulkRemoveProfileDialog(selectedProfiles);
+            boolean result = dialog.showDialog(primaryStage);
+
+            if (result) {
+                // ПОЛУЧАЕМ ВЫБРАННЫЕ КОЛИЧЕСТВА ИЗ ДИАЛОГА
+                ConcurrentHashMap<Long, Integer> removeQuantities = dialog.getRemoveQuantities();
+
+                if (removeQuantities.isEmpty()) {
+                    showWarning("Предупреждение", "Не выбрано количество для выдачи");
+                    return;
+                }
+
+                // Выполняем массовую выдачу с выбранными количествами
+                performBulkRemoveOperation(removeQuantities);
+            }
+
+        } catch (Exception e) {
+            logger.error("Error in bulk remove profile dialog", e);
+            showError("Ошибка", "Не удалось выполнить массовую выдачу: " + e.getMessage());
+        }
     }
 
     // === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ===
