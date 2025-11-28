@@ -493,6 +493,80 @@ public class WarehouseService {
         public boolean isCompleteSuccess() { return errorCount == 0; }
     }
 
+    /**
+     * Массовое перемещение профилей в рамках одной транзакции
+     */
+    public BulkOperationResult bulkMoveProfiles(List<Long> profileIds, Long targetCellId) {
+        logger.info("Bulk move operation for {} profiles to cell {}", profileIds.size(), targetCellId);
+
+        int successCount = 0;
+        int errorCount = 0;
+        List<String> errors = new CopyOnWriteArrayList<>();
+
+        // Проверяем существование целевой ячейки
+        StorageCell targetCell = storageCellRepository.findById(targetCellId)
+                .orElseThrow(() -> new WarehouseException("Целевая ячейка с ID " + targetCellId + " не найдена"));
+
+        // Используем транзакцию для атомарности
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            try {
+                // Используем потокобезопасную копию
+                List<Long> ids = new CopyOnWriteArrayList<>(profileIds);
+
+                for (Long profileId : ids) {
+                    try {
+                        // Получаем актуальный профиль
+                        Profile currentProfile = profileRepository.findById(profileId)
+                                .orElseThrow(() -> new WarehouseException("Профиль с ID " + profileId + " не найден"));
+
+                        // Проверяем, не пытаемся ли переместить в ту же ячейку
+                        if (currentProfile.getCellId().equals(targetCellId)) {
+                            logger.debug("Profile {} already in target cell, skipping", profileId);
+                            successCount++; // Считаем успехом, т.к. профиль уже в нужной ячейке
+                            continue;
+                        }
+
+                        // Выполняем атомарное перемещение
+                        boolean moved = profileRepository.moveToCell(profileId, targetCellId);
+
+                        if (moved) {
+                            successCount++;
+                            logger.debug("Successfully moved profile id: {} to cell id: {}", profileId, targetCellId);
+                        } else {
+                            errors.add("Профиль " + currentProfile.getArticle() + ": конфликт версий при перемещении");
+                            errorCount++;
+                        }
+
+                    } catch (Exception e) {
+                        errorCount++;
+                        errors.add("Профиль ID " + profileId + ": " + e.getMessage());
+                        logger.error("Error moving profile {} in bulk operation", profileId, e);
+                    }
+                }
+
+                // Если есть ошибки - откатываем всю транзакцию
+                if (errorCount > 0) {
+                    conn.rollback();
+                    logger.warn("Bulk move operation rolled back due to {} errors", errorCount);
+                } else {
+                    conn.commit();
+                    logger.info("Bulk move operation committed successfully: {} profiles", successCount);
+                }
+
+            } catch (SQLException e) {
+                conn.rollback();
+                throw new WarehouseException("Ошибка транзакции при массовом перемещении", e);
+            }
+
+        } catch (SQLException e) {
+            throw new WarehouseException("Ошибка базы данных при массовом перемещении", e);
+        }
+
+        return new BulkOperationResult(successCount, errorCount, errors);
+    }
+
     // ==================== ПОИСК И ОТЧЕТЫ ====================
 
     /**

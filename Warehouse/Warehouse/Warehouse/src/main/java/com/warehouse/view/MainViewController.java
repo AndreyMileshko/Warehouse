@@ -5,10 +5,7 @@ import com.warehouse.model.StorageCell;
 import com.warehouse.service.ServiceFactory;
 import com.warehouse.service.WarehouseService;
 import com.warehouse.service.WarehouseStatistics;
-import com.warehouse.view.dialogs.AddProfileDialog;
-import com.warehouse.view.dialogs.BulkRemoveProfileDialog;
-import com.warehouse.view.dialogs.RemoveProfileDialog;
-import com.warehouse.view.dialogs.MoveProfileDialog;
+import com.warehouse.view.dialogs.*;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -244,10 +241,15 @@ public class MainViewController {
             showNoProfileSelectedWarning("перемещения");
         } else if (selectedProfiles.size() == 1) {
             // Одиночная операция
-            showMoveProfileDialog(selectedProfiles.get(0));
+            Profile currentProfile = getCurrentProfile(selectedProfiles.get(0).getId());
+            if (currentProfile != null) {
+                showMoveProfileDialog(currentProfile);
+            } else {
+                showError("Ошибка", "Выбранный профиль не найден");
+            }
         } else {
-            // Множественная операция - будет реализована позже
-            showInfo("Массовое перемещение", "Массовое перемещение будет реализовано в следующем обновлении");
+            // Множественная операция
+            showBulkMoveProfileDialog(selectedProfiles);
         }
     }
 
@@ -445,6 +447,51 @@ public class MainViewController {
                 Platform.runLater(() -> {
                     showError("Ошибка массовой выдачи", e.getMessage());
                     updateStatus("Ошибка массовой выдачи", "error");
+                });
+            }
+        }).start();
+    }
+
+    /**
+     * Выполняет массовую операцию перемещения с транзакционной безопасностью
+     */
+    private void performBulkMoveOperation(List<Long> profileIds, Long targetCellId) {
+        updateStatus("Массовое перемещение...", "warning");
+
+        new Thread(() -> {
+            try {
+                // Выполняем транзакционную операцию
+                WarehouseService.BulkOperationResult result =
+                        warehouseService.bulkMoveProfiles(profileIds, targetCellId);
+
+                Platform.runLater(() -> {
+                    loadInitialData(); // Обновляем данные
+
+                    if (result.isCompleteSuccess()) {
+                        showInfo("Успех", "Успешно перемещено " + result.getSuccessCount() + " профилей");
+                        updateStatus("Массовое перемещение завершено", "success");
+                    } else {
+                        StringBuilder message = new StringBuilder();
+                        message.append("Перемещено профилей: ").append(result.getSuccessCount())
+                                .append("\nОшибок: ").append(result.getErrorCount());
+
+                        if (!result.getErrors().isEmpty()) {
+                            message.append("\n\nОшибки:\n");
+                            for (String error : result.getErrors()) {
+                                message.append("• ").append(error).append("\n");
+                            }
+                        }
+
+                        showWarning("Частичный успех", message.toString());
+                        updateStatus("Массовое перемещение завершено с ошибками", "warning");
+                    }
+                });
+
+            } catch (Exception e) {
+                logger.error("Error in bulk move operation", e);
+                Platform.runLater(() -> {
+                    showError("Ошибка массового перемещения", e.getMessage());
+                    updateStatus("Ошибка массового перемещения", "error");
                 });
             }
         }).start();
@@ -748,6 +795,29 @@ public class MainViewController {
         } catch (Exception e) {
             logger.error("Error in bulk remove profile dialog", e);
             showError("Ошибка", "Не удалось выполнить массовую выдачу: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Показывает диалог массового перемещения профилей
+     */
+    private void showBulkMoveProfileDialog(List<Profile> selectedProfiles) {
+        try {
+            BulkMoveProfileDialog dialog = new BulkMoveProfileDialog(selectedProfiles);
+            boolean result = dialog.showDialog(primaryStage);
+
+            if (result) {
+                // Получаем данные из диалога
+                List<Long> profileIds = dialog.getProfileIds();
+                Long targetCellId = dialog.getTargetCellId();
+
+                // Выполняем массовое перемещение
+                performBulkMoveOperation(profileIds, targetCellId);
+            }
+
+        } catch (Exception e) {
+            logger.error("Error in bulk move profile dialog", e);
+            showError("Ошибка", "Не удалось выполнить массовое перемещение: " + e.getMessage());
         }
     }
 
