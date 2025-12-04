@@ -1,0 +1,119 @@
+2025-12-04 10:15:36.630 [main] INFO  c.warehouse.service.WarehouseService - WarehouseService initialized with dependency injection
+2025-12-04 10:15:36.662 [main] INFO  c.warehouse.service.WarehouseService - Creating storage cell: '�-01'
+2025-12-04 10:15:36.684 [main] INFO  c.warehouse.service.WarehouseService - Storage cell created successfully: '�-01' (id: 1)
+2025-12-04 10:15:36.693 [main] INFO  c.warehouse.service.WarehouseService - WarehouseService initialized with dependency injection
+2025-12-04 10:15:36.708 [main] INFO  c.warehouse.service.WarehouseService - Adding profile: TEST-001 (3000mm, 50pcs, �����) to cell id: 1
+2025-12-04 10:15:36.714 [main] INFO  c.warehouse.service.WarehouseService - Created new profile: TEST-001 in cell '�-01'. Quantity: 50
+2025-12-04 10:22:56.341 [main] INFO  c.warehouse.service.WarehouseService - WarehouseService initialized with dependency injection
+2025-12-04 10:22:56.369 [main] INFO  c.warehouse.service.WarehouseService - Creating storage cell: '�-01'
+2025-12-04 10:22:56.379 [main] INFO  c.warehouse.service.WarehouseService - Storage cell created successfully: '�-01' (id: 1)
+2025-12-04 10:22:56.418 [main] INFO  c.warehouse.service.WarehouseService - WarehouseService initialized with dependency injection
+2025-12-04 10:22:56.419 [main] INFO  c.warehouse.service.WarehouseService - Adding profile: TEST-001 (3000mm, 50pcs, �����) to cell id: 1
+2025-12-04 10:22:56.424 [main] INFO  c.warehouse.service.WarehouseService - Created new profile: TEST-001 in cell '�-01'. Quantity: 50
+2025-12-04 10:24:09.611 [main] INFO  com.warehouse.WarehouseApp - Launching Warehouse Management Application
+2025-12-04 10:24:09.633 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Starting Warehouse Management Application
+2025-12-04 10:24:09.634 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Created logs directory: C:\Users\MECHREUO\Desktop\Warehouse\logs
+2025-12-04 10:24:09.637 [JavaFX Application Thread] INFO  com.warehouse.util.DatabaseConfig - Using local database: warehouse_local_db.mv.db
+2025-12-04 10:24:09.637 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - Driver class org.h2.Driver found in Thread context class loader jdk.internal.loader.ClassLoaders$AppClassLoader@27973e9b
+2025-12-04 10:24:09.639 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - HikariPool-1 - configuration:
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - allowPoolSuspension.............false
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - autoCommit......................true
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - catalog.........................none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - connectionInitSql...............none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - connectionTestQuery.............none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - connectionTimeout...............30000
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - dataSource......................none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - dataSourceClassName.............none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - dataSourceJNDI..................none
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - dataSourceProperties............{password=<masked>, prepStmtCacheSqlLimit=2048, cachePrepStmts=true, prepStmtCacheSize=250}
+2025-12-04 10:24:09.643 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - driverClassName................."org.h2.Driver"
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - exceptionOverrideClassName......none
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - healthCheckProperties...........{}
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - healthCheckRegistry.............none
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - idleTimeout.....................600000
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - initializationFailTimeout.......1
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - isolateInternalQueries..........false
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - jdbcUrl.........................jdbc:h2:file:./warehouse_local_db;AUTO_SERVER=TRUE
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - keepaliveTime...................0
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - leakDetectionThreshold..........0
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - maxLifetime.....................1800000
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - maximumPoolSize.................10
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - metricRegistry..................none
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - metricsTrackerFactory...........none
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - minimumIdle.....................2
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - password........................<masked>
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - poolName........................"HikariPool-1"
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - readOnly........................false
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - registerMbeans..................false
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - scheduledExecutor...............none
+2025-12-04 10:24:09.644 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - schema..........................none
+2025-12-04 10:24:09.645 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - threadFactory...................internal
+2025-12-04 10:24:09.645 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - transactionIsolation............default
+2025-12-04 10:24:09.645 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - username........................"warehouse_user"
+2025-12-04 10:24:09.645 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.HikariConfig - validationTimeout...............5000
+2025-12-04 10:24:09.645 [JavaFX Application Thread] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2025-12-04 10:24:09.818 [JavaFX Application Thread] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection conn1: url=jdbc:h2:file:./warehouse_local_db user=WAREHOUSE_USER
+2025-12-04 10:24:09.819 [JavaFX Application Thread] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2025-12-04 10:24:09.819 [JavaFX Application Thread] INFO  com.warehouse.util.DatabaseConfig - Using local database: warehouse_local_db.mv.db
+2025-12-04 10:24:09.819 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - HikariCP configured with URL: jdbc:h2:file:./warehouse_local_db;AUTO_SERVER=TRUE
+2025-12-04 10:24:09.821 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Initializing database schema...
+2025-12-04 10:24:09.824 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Executed SQL: CREATE TABLE IF NOT EXISTS storage_cells (
+    id ...
+2025-12-04 10:24:09.833 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Executed SQL: CREATE TABLE IF NOT EXISTS profiles (
+    id BIGIN...
+2025-12-04 10:24:09.833 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database schema initialization completed
+2025-12-04 10:24:09.840 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 0
+2025-12-04 10:24:09.840 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database migration completed - version column added
+2025-12-04 10:24:09.840 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Creating database indexes...
+2025-12-04 10:24:09.841 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Created index: -- Индексы для ускорения поиска профилей
+CREATE INDEX IF NOT
+2025-12-04 10:24:09.843 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Created index: CREATE INDEX IF NOT EXISTS idx_profiles_cell_id ON profiles(
+2025-12-04 10:24:09.843 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Created index: CREATE INDEX IF NOT EXISTS idx_profiles_color ON profiles(co
+2025-12-04 10:24:09.844 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Created index: CREATE INDEX IF NOT EXISTS idx_profiles_length ON profiles(l
+2025-12-04 10:24:09.844 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Created index: -- Индекс для ускорения поиска ячеек
+CREATE INDEX IF NOT EXI
+2025-12-04 10:24:09.844 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database indexes created successfully
+2025-12-04 10:24:09.844 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database connection pool initialized successfully
+2025-12-04 10:24:09.844 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 0
+2025-12-04 10:24:09.844 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database connection test: SUCCESS
+2025-12-04 10:24:09.872 [JavaFX Application Thread] INFO  c.warehouse.service.WarehouseService - WarehouseService initialized with dependency injection
+2025-12-04 10:24:09.873 [JavaFX Application Thread] INFO  c.warehouse.view.MainViewController - MainViewController initialized
+2025-12-04 10:24:09.919 [HikariPool-1 housekeeper] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Before cleanup stats (total=1, active=0, idle=1, waiting=0)
+2025-12-04 10:24:09.919 [HikariPool-1 housekeeper] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - After cleanup  stats (total=1, active=0, idle=1, waiting=0)
+2025-12-04 10:24:09.922 [HikariPool-1 connection adder] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection conn2: url=jdbc:h2:file:./warehouse_local_db user=WAREHOUSE_USER
+2025-12-04 10:24:09.933 [HikariPool-1 connection adder] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - After adding stats (total=2, active=0, idle=2, waiting=0)
+2025-12-04 10:24:10.107 [JavaFX Application Thread] DEBUG c.warehouse.view.MainViewController - Initializing MainViewController UI components
+2025-12-04 10:24:10.110 [Thread-4] DEBUG c.warehouse.service.WarehouseService - Retrieving full inventory
+2025-12-04 10:24:10.110 [Thread-4] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 1
+2025-12-04 10:24:10.117 [Thread-4] DEBUG c.w.r.impl.JdbcProfileRepository - Retrieved 0 profiles from network database
+2025-12-04 10:24:10.117 [Thread-4] DEBUG c.warehouse.service.WarehouseService - Retrieved 0 profiles from inventory
+2025-12-04 10:24:10.117 [Thread-4] DEBUG c.warehouse.service.WarehouseService - Retrieving all storage cells
+2025-12-04 10:24:10.117 [Thread-4] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 1
+2025-12-04 10:24:10.118 [Thread-4] DEBUG c.w.r.impl.JdbcStorageCellRepository - Retrieved 0 storage cells from database
+2025-12-04 10:24:10.118 [Thread-4] DEBUG c.warehouse.service.WarehouseService - Retrieved 0 storage cells
+2025-12-04 10:24:10.118 [Thread-4] INFO  c.warehouse.view.MainViewController - Initial data loaded: 0 profiles, 0 cells
+2025-12-04 10:24:10.477 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Main window displayed successfully
+2025-12-04 10:24:10.497 [JavaFX Application Thread] DEBUG c.warehouse.view.MainViewController - Selected profiles: 0
+2025-12-04 10:24:10.507 [JavaFX Application Thread] DEBUG c.warehouse.service.WarehouseService - Calculating warehouse statistics
+2025-12-04 10:24:10.507 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 1
+2025-12-04 10:24:10.509 [JavaFX Application Thread] DEBUG c.w.r.impl.JdbcStorageCellRepository - Retrieved 0 storage cells from database
+2025-12-04 10:24:10.509 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 1
+2025-12-04 10:24:10.509 [JavaFX Application Thread] DEBUG c.w.r.impl.JdbcProfileRepository - Retrieved 0 profiles from network database
+2025-12-04 10:24:10.516 [JavaFX Application Thread] INFO  c.warehouse.service.WarehouseService - Warehouse statistics calculated: WarehouseStats[cells=0/0/0 (total/occupied/empty), profiles=0 types, items=0, volume=0,00]
+2025-12-04 10:24:13.294 [JavaFX Application Thread] DEBUG c.warehouse.view.MainViewController - Delete cell action triggered
+2025-12-04 10:24:13.295 [JavaFX Application Thread] DEBUG c.warehouse.service.WarehouseService - Retrieving all storage cells
+2025-12-04 10:24:13.295 [JavaFX Application Thread] DEBUG c.warehouse.util.DatabaseConnection - Connection acquired from pool. Active: 1, Idle: 1
+2025-12-04 10:24:13.295 [JavaFX Application Thread] DEBUG c.w.r.impl.JdbcStorageCellRepository - Retrieved 0 storage cells from database
+2025-12-04 10:24:13.295 [JavaFX Application Thread] DEBUG c.warehouse.service.WarehouseService - Retrieved 0 storage cells
+2025-12-04 10:24:15.826 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Application closing...
+2025-12-04 10:24:15.836 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Application stopping - cleaning up resources...
+2025-12-04 10:24:15.837 [JavaFX Application Thread] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2025-12-04 10:24:15.837 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Before shutdown stats (total=2, active=0, idle=2, waiting=0)
+2025-12-04 10:24:15.838 [HikariPool-1 connection closer] DEBUG com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Closing connection conn1: url=jdbc:h2:file:./warehouse_local_db user=WAREHOUSE_USER: (connection evicted)
+2025-12-04 10:24:15.838 [HikariPool-1 connection closer] DEBUG com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Closing connection conn2: url=jdbc:h2:file:./warehouse_local_db user=WAREHOUSE_USER: (connection evicted)
+2025-12-04 10:24:15.842 [JavaFX Application Thread] DEBUG com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - After shutdown stats (total=0, active=0, idle=0, waiting=0)
+2025-12-04 10:24:15.842 [JavaFX Application Thread] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2025-12-04 10:24:15.842 [JavaFX Application Thread] INFO  c.warehouse.util.DatabaseConnection - Database connection pool closed
+2025-12-04 10:24:15.842 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Database connection pool closed successfully
+2025-12-04 10:24:15.883 [JavaFX Application Thread] DEBUG com.warehouse.WarehouseApp - Garbage collector called
+2025-12-04 10:24:15.883 [JavaFX Application Thread] INFO  com.warehouse.WarehouseApp - Application stopped successfully
