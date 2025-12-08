@@ -264,7 +264,7 @@ public class AddProfileDialog {
         }
 
         // ПРОВЕРКА НЕДОПУСТИМЫХ СИМВОЛОВ В АРТИКУЛЕ
-        if (!trimmedArticle.matches("^[a-zA-ZА-Яа-я0-9\\-\\s_.,]+$")) {
+        if (!trimmedArticle.matches("^[a-zA-ZА-Яа-я0-9\\-\\s_.,/|]+$")) {
             statusLabel.setText("Ошибка: Артикул содержит недопустимые символы");
             statusLabel.setStyle("-fx-text-fill: red;");
             articleField.requestFocus();
