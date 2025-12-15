@@ -62,7 +62,7 @@
 
     <!-- ТАБЛИЦА ПРОФИЛЕЙ -->
     <VBox spacing="5" VBox.vgrow="ALWAYS">
-        <Label text="Инвентаризация склада:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
+        <Label text="Профиль на складе:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
 
         <TableView fx:id="profilesTable" VBox.vgrow="ALWAYS"
                    style="-fx-border-color: #bdc3c7; -fx-border-width: 1px;">

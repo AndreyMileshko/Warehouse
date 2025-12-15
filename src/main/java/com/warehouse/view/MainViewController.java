@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -262,10 +263,26 @@ public class MainViewController {
     @FXML
     private void handleSearch() {
         String searchText = searchField.getText().trim();
+
         if (searchText.isEmpty()) {
             showWarning("Поиск", "Введите текст для поиска");
             return;
         }
+
+        // Если пользователь ввел "ячейка:А-01" или "cell:А-01"
+        String lowerText = searchText.toLowerCase();
+        if (lowerText.startsWith("ячейка:") || lowerText.startsWith("cell:")) {
+            // Извлекаем название ячейки
+            String cellName = searchText.substring(searchText.indexOf(":") + 1).trim();
+            if (!cellName.isEmpty()) {
+                searchByCellName(cellName);
+            } else {
+                showWarning("Поиск", "Введите название ячейки после 'ячейка:'");
+            }
+            return;
+        }
+
+        // Иначе ищем по артикулу
         performSearch(searchText);
     }
 
@@ -284,6 +301,28 @@ public class MainViewController {
             showProfileDetails(selected);
         } else {
             showNoProfileSelectedWarning("просмотра деталей");
+        }
+    }
+
+    private void searchByCellName(String cellName) {
+        try {
+            // Найти ячейку по имени
+            Optional<StorageCell> cellOpt = warehouseService
+                    .findStorageCellByName(cellName);
+
+            if (cellOpt.isPresent()) {
+                List<Profile> profiles = warehouseService
+                        .getProfilesInCell(cellOpt.get().getId());
+                safeUpdateProfilesList(profiles);
+                updateStatus("Найдено профилей в ячейке '" +
+                        cellName + "': " + profiles.size(), "success");
+            } else {
+                showWarning("Ячейка не найдена",
+                        "Ячейка с названием '" + cellName + "' не существует");
+            }
+        } catch (Exception e) {
+            logger.error("Error searching by cell", e);
+            updateStatus("Ошибка поиска по ячейке", "error");
         }
     }
 

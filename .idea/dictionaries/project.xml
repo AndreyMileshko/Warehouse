@@ -2,6 +2,9 @@
   <dictionary name="project">
     <words>
       <w>postgre</w>
+      <w>атомарности</w>
+      <w>потокобезопасную</w>
+      <w>потокобезопасными</w>
       <w>синглтон</w>
     </words>
   </dictionary>
