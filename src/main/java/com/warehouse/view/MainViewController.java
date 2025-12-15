@@ -18,6 +18,9 @@ import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListCell;
+import java.util.stream.Collectors;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +43,7 @@ public class MainViewController {
     // === НОВЫЕ ПОЛЯ ДЛЯ ВЫБОРА ===
     private final ObservableList<ProfileWrapper> wrappedProfilesData = FXCollections.observableArrayList();
     private final Map<Long, ProfileWrapper> profileWrapperMap = new ConcurrentHashMap<>();
+    private StorageCell selectedCellFilter = null;
 
     // === FXML ЭЛЕМЕНТЫ ===
     @FXML private Label statusLabel;
@@ -55,6 +59,7 @@ public class MainViewController {
     @FXML private TableColumn<ProfileWrapper, String> colorColumn;
     @FXML private TableColumn<ProfileWrapper, String> cellColumn;
     @FXML private TableColumn<ProfileWrapper, Void> actionsColumn;
+    @FXML private ComboBox<StorageCell> cellFilterComboBox;
 
     // === КОНСТРУКТОР И ИНИЦИАЛИЗАЦИЯ ===
 
@@ -260,36 +265,73 @@ public class MainViewController {
         loadInitialData();
     }
 
+    /**
+     * Обработчик поиска - теперь с учетом фильтра по ячейке
+     */
     @FXML
     private void handleSearch() {
         String searchText = searchField.getText().trim();
 
         if (searchText.isEmpty()) {
-            showWarning("Поиск", "Введите текст для поиска");
-            return;
-        }
-
-        // Если пользователь ввел "ячейка:А-01" или "cell:А-01"
-        String lowerText = searchText.toLowerCase();
-        if (lowerText.startsWith("ячейка:") || lowerText.startsWith("cell:")) {
-            // Извлекаем название ячейки
-            String cellName = searchText.substring(searchText.indexOf(":") + 1).trim();
-            if (!cellName.isEmpty()) {
-                searchByCellName(cellName);
+            // Если поле поиска пустое, но выбран фильтр по ячейке
+            if (selectedCellFilter != null) {
+                filterByCellOnly();
             } else {
-                showWarning("Поиск", "Введите название ячейки после 'ячейка:'");
+                showWarning("Поиск", "Введите текст для поиска или выберите ячейку");
             }
             return;
         }
 
-        // Иначе ищем по артикулу
-        performSearch(searchText);
+        // Выполняем поиск с фильтрами
+        applyFilters();
     }
 
     @FXML
     private void handleResetSearch() {
         searchField.clear();
+
+        // Сбрасываем фильтр по ячейке
+        if (cellFilterComboBox != null) {
+            cellFilterComboBox.getSelectionModel().select(0);
+            selectedCellFilter = null;
+        }
+
+        // Загружаем все данные
         loadInitialData();
+
+        updateStatus("Фильтры сброшены, показаны все профили", "success");
+    }
+
+    /**
+     * Обновляет список ячеек в фильтре после операций с ячейками
+     */
+    private void updateCellFilterAfterCellOperations() {
+        new Thread(() -> {
+            try {
+                List<StorageCell> updatedCells = warehouseService.getAllStorageCells();
+
+                Platform.runLater(() -> {
+                    storageCells = updatedCells;
+                    initializeCellFilterComboBox();
+                    updateCellNameCache();
+
+                    // Если выбранная ячейка была удалена, сбрасываем фильтр
+                    if (selectedCellFilter != null) {
+                        boolean cellStillExists = updatedCells.stream()
+                                .anyMatch(cell -> cell.getId().equals(selectedCellFilter.getId()));
+
+                        if (!cellStillExists) {
+                            cellFilterComboBox.getSelectionModel().select(0);
+                            selectedCellFilter = null;
+                            updateStatus("Выбранная ячейка была удалена, фильтр сброшен", "warning");
+                        }
+                    }
+                });
+
+            } catch (Exception e) {
+                logger.error("Error updating cell filter after operations", e);
+            }
+        }).start();
     }
 
     // === ОБРАБОТЧИКИ КОНТЕКСТНОГО МЕНЮ ===
@@ -360,6 +402,7 @@ public class MainViewController {
                     updateCellNameCache();
                     setupTableSorting();
                     updateStatistics();
+                    initializeCellFilterComboBox();
                     updateStatus("Данные загружены успешно", "success");
                     updateTableStatusLabel();
                 });
@@ -640,6 +683,10 @@ public class MainViewController {
                 Platform.runLater(() -> {
                     if (deleted) {
                         loadInitialData();
+
+                        // ОБНОВЛЯЕМ ФИЛЬТР ПО ЯЧЕЙКАМ
+                        updateCellFilterAfterCellOperations();
+
                         showInfo("Успех", "Ячейка '" + cell.getName() + "' успешно удалена");
                         updateStatus("Ячейка удалена", "success");
                     } else {
@@ -655,6 +702,51 @@ public class MainViewController {
                 });
             }
         }).start();
+    }
+
+    /**
+     * Инициализация выпадающего списка для фильтрации по ячейкам
+     */
+    private void initializeCellFilterComboBox() {
+        try {
+            // Очищаем текущий список
+            cellFilterComboBox.getItems().clear();
+
+            // Добавляем пустой элемент для отображения всех ячеек
+            cellFilterComboBox.getItems().add(null);
+
+            // Добавляем все ячейки
+            if (storageCells != null) {
+                cellFilterComboBox.getItems().addAll(storageCells);
+            }
+
+            // Устанавливаем кастомный формат отображения
+            cellFilterComboBox.setCellFactory(lv -> new ListCell<StorageCell>() {
+                @Override
+                protected void updateItem(StorageCell cell, boolean empty) {
+                    super.updateItem(cell, empty);
+                    setText(empty || cell == null ? "Все ячейки" : cell.getName());
+                }
+            });
+
+            cellFilterComboBox.setButtonCell(new ListCell<StorageCell>() {
+                @Override
+                protected void updateItem(StorageCell cell, boolean empty) {
+                    super.updateItem(cell, empty);
+                    setText(empty || cell == null ? "Все ячейки" : cell.getName());
+                }
+            });
+
+            // Выбираем пустой элемент по умолчанию
+            cellFilterComboBox.getSelectionModel().select(0);
+            selectedCellFilter = null;
+
+            logger.debug("Cell filter ComboBox initialized with {} cells",
+                    storageCells != null ? storageCells.size() : 0);
+
+        } catch (Exception e) {
+            logger.error("Error initializing cell filter ComboBox", e);
+        }
     }
 
     // === ДИАЛОГОВЫЕ ОКНА ===
@@ -692,6 +784,10 @@ public class MainViewController {
                     storageCells = warehouseService.getAllStorageCells();
                     updateCellNameCache();
                     updateStatistics();
+
+                    // ОБНОВЛЯЕМ ФИЛЬТР ПО ЯЧЕЙКАМ
+                    initializeCellFilterComboBox();
+
                     showInfo("Успех", "Ячейка '" + newCell.getName() + "' успешно создана");
                     updateStatus("Ячейка создана: " + newCell.getName(), "success");
                 });
@@ -904,6 +1000,111 @@ public class MainViewController {
                 break;
         }
         statusLabel.setStyle(style);
+    }
+
+    /**
+     * Обработчик выбора ячейки для фильтрации
+     */
+    @FXML
+    private void handleCellFilter() {
+        StorageCell selectedCell = cellFilterComboBox.getSelectionModel().getSelectedItem();
+        selectedCellFilter = selectedCell;
+
+        // Автоматически применяем фильтр при выборе ячейки
+        applyFilters();
+    }
+
+    /**
+     * Применяет все активные фильтры (поиск по артикулу + фильтр по ячейке)
+     */
+    private void applyFilters() {
+        String searchText = searchField.getText().trim();
+
+        if (!searchText.isEmpty()) {
+            // Если есть текст поиска, выполняем поиск с фильтром по ячейке
+            performSearchWithFilters(searchText);
+        } else if (selectedCellFilter != null) {
+            // Если выбран фильтр по ячейке, но нет текста поиска
+            filterByCellOnly();
+        } else {
+            // Если нет фильтров, показываем все профили
+            loadInitialData();
+        }
+    }
+
+    /**
+     * Выполняет поиск с учетом фильтра по ячейке
+     */
+    private void performSearchWithFilters(String searchText) {
+        updateStatus("Поиск с фильтрами...", "warning");
+
+        new Thread(() -> {
+            try {
+                List<Profile> foundProfiles;
+
+                if (selectedCellFilter != null) {
+                    // Поиск по артикулу + фильтр по ячейке
+                    foundProfiles = warehouseService.searchProfilesByArticle(searchText).stream()
+                            .filter(profile -> profile.getCellId().equals(selectedCellFilter.getId()))
+                            .collect(Collectors.toList());
+                } else {
+                    // Только поиск по артикулу
+                    foundProfiles = warehouseService.searchProfilesByArticle(searchText);
+                }
+
+                Platform.runLater(() -> {
+                    safeUpdateProfilesList(foundProfiles);
+
+                    String statusMessage;
+                    if (selectedCellFilter != null) {
+                        statusMessage = String.format("Найдено %d профилей по запросу '%s' в ячейке '%s'",
+                                foundProfiles.size(), searchText, selectedCellFilter.getName());
+                    } else {
+                        statusMessage = "Найдено профилей: " + foundProfiles.size();
+                    }
+
+                    updateStatus(statusMessage, "success");
+                    tableStatusLabel.setText("Результаты поиска: " + foundProfiles.size() + " профилей");
+                });
+
+            } catch (Exception e) {
+                logger.error("Error during search with filters", e);
+                Platform.runLater(() -> {
+                    updateStatus("Ошибка поиска", "error");
+                    showError("Ошибка поиска", "Не удалось выполнить поиск: " + e.getMessage());
+                });
+            }
+        }).start();
+    }
+
+    /**
+     * Фильтрует профили только по выбранной ячейке
+     */
+    private void filterByCellOnly() {
+        updateStatus("Фильтрация по ячейке...", "warning");
+
+        new Thread(() -> {
+            try {
+                List<Profile> profilesInCell = warehouseService.getProfilesInCell(selectedCellFilter.getId());
+
+                Platform.runLater(() -> {
+                    safeUpdateProfilesList(profilesInCell);
+
+                    String statusMessage = String.format("Профилей в ячейке '%s': %d",
+                            selectedCellFilter.getName(), profilesInCell.size());
+
+                    updateStatus(statusMessage, "success");
+                    tableStatusLabel.setText(statusMessage);
+                });
+
+            } catch (Exception e) {
+                logger.error("Error filtering by cell", e);
+                Platform.runLater(() -> {
+                    updateStatus("Ошибка фильтрации", "error");
+                    showError("Ошибка фильтрации", "Не удалось отфильтровать по ячейке: " + e.getMessage());
+                });
+            }
+        }).start();
     }
 
     // === ВСПОМОГАТЕЛЬНЫЕ ДИАЛОГИ ===

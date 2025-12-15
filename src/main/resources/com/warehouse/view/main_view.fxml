@@ -34,10 +34,17 @@
         <VBox spacing="5">
             <Label text="Поиск профилей:" style="-fx-font-weight: bold; -fx-text-fill: #34495e;"/>
             <HBox spacing="10">
+                <!-- ДОБАВЛЯЕМ КОМБОБОКС ДЛЯ ФИЛЬТРАЦИИ ПО ЯЧЕЙКЕ -->
+                <ComboBox fx:id="cellFilterComboBox"
+                          promptText="Все ячейки..."
+                          prefWidth="200"
+                          onAction="#handleCellFilter"/>
+
                 <TextField fx:id="searchField" promptText="Введите артикул или часть артикула..."
-                           prefWidth="300"/>
+                           prefWidth="250"/>
                 <Button text="Найти" onAction="#handleSearch"
                         style="-fx-background-color: #3498db; -fx-text-fill: white;"/>
+
                 <Button text="Сбросить" onAction="#handleResetSearch"
                         style="-fx-background-color: #95a5a6; -fx-text-fill: white;"/>
             </HBox>
