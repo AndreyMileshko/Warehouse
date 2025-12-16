@@ -3,6 +3,8 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
+warehouse_local_db.mv
+warehouse
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
