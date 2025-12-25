@@ -5,6 +5,7 @@ target/
 .kotlin
 warehouse_local_db.mv
 warehouse
+/dist/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
